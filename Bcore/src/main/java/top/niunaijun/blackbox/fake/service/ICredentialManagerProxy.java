@@ -31,6 +31,7 @@ import top.niunaijun.blackbox.core.system.credential.IBCredentialStoreService;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+import top.niunaijun.blackbox.fake.hook.ProxyMethods;
 import top.niunaijun.blackbox.utils.Slog;
 
 /**
@@ -304,8 +305,22 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
     }
 
     private static Object lastCallback(Object[] args) {
-        return args == null || args.length == 0
-                ? null : args[args.length - 1];
+        if (args == null) return null;
+        for (int i = args.length - 1; i >= 0; i--) {
+            Object arg = args[i];
+            if (arg == null || arg instanceof String
+                    || arg instanceof Number
+                    || arg instanceof Bundle) {
+                continue;
+            }
+            for (Method m : arg.getClass().getMethods()) {
+                if (m.getName().equals("onResponse")
+                        || m.getName().equals("onSuccess")) {
+                    return arg;
+                }
+            }
+        }
+        return null;
     }
 
     private static String errorCode(String result) {
@@ -316,7 +331,7 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
         }
     }
 
-    @ProxyMethod("createCredential")
+    @ProxyMethods({"createCredential", "executeCreateCredential"})
     public static class CreateCredential extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args)
@@ -358,7 +373,7 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
         }
     }
 
-    @ProxyMethod("getCredential")
+    @ProxyMethods({"getCredential", "executeGetCredential"})
     public static class GetCredential extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args)
@@ -405,7 +420,7 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
         }
     }
 
-    @ProxyMethod("prepareGetCredential")
+    @ProxyMethods({"prepareGetCredential", "executePrepareGetCredential"})
     public static class PrepareGetCredential extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) {
@@ -435,7 +450,7 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
         }
     }
 
-    @ProxyMethod("clearCredentialState")
+    @ProxyMethods({"clearCredentialState", "executeClearCredentialState"})
     public static class ClearCredentialState extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) {
