@@ -33,7 +33,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          ./gradlew :app:assembleDebug :probe:assembleDebug --stacktrace 2>&1 | tee build.log
+          ./gradlew :app:assembleDebug :probe:assembleDebug :credtest:assembleDebug --stacktrace 2>&1 | tee build.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -50,8 +50,10 @@ jobs:
           cp "$APK" app-debug.apk
           PROBE=$(ls probe/build/outputs/apk/debug/*.apk | head -n 1)
           cp "$PROBE" probe-debug.apk
+          CREDTEST=$(ls credtest/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$CREDTEST" credtest-debug.apk
           gh release delete ci-latest --yes --cleanup-tag || true
-          gh release create ci-latest app-debug.apk probe-debug.apk \
+          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk \
             --title "CI latest ($GITHUB_SHA)" \
             --notes "Automated debug build from $GITHUB_SHA"
 

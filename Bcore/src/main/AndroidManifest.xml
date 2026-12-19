@@ -531,6 +531,18 @@
             android:excludeFromRecents="true"
             android:theme="@style/LauncherTheme" />
 
+        <activity
+            android:name="top.niunaijun.blackbox.core.system.credential.CredentialConfirmActivity"
+            android:exported="false"
+            android:process="@string/black_box_service_name"
+            android:theme="@android:style/Theme.Material.Light.Dialog" />
+
+        <activity
+            android:name="top.niunaijun.blackbox.core.system.credential.CredentialStoreActivity"
+            android:exported="true"
+            android:process="@string/black_box_service_name"
+            android:theme="@android:style/Theme.Material.Light" />
+
         <service
             android:name="top.niunaijun.blackbox.proxy.ProxyVpnService"
             android:enabled="true"

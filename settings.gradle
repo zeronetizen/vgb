@@ -31,3 +31,4 @@ include(":compiler")
 include ':Bcore'
 
 include ':probe'
+include ':credtest'
