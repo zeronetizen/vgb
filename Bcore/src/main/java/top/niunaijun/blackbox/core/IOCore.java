@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import top.niunaijun.blackbox.BlackBoxCore;
@@ -84,9 +83,23 @@ public class IOCore {
         
         String key = mTrieTree.search(path);
         if (!TextUtils.isEmpty(key))
-            path = path.replace(key, Objects.requireNonNull(mRedirectMap.get(key)));
+            path = splicePrefix(path, key, mRedirectMap.get(key));
 
         return path;
+    }
+
+    // Replace only the matched prefix. A plain String.replace would also
+    // rewrite later occurrences of the same logical prefix, which mirror
+    // paths contain (for example a lock file under cacheDir mirroring the
+    // database path), producing a bogus nested real path.
+    private static String splicePrefix(String path, String key, String value) {
+        if (key == null || value == null || !path.startsWith(key)) {
+            return path;
+        }
+        if (path.length() > key.length() && path.charAt(key.length()) != '/') {
+            return path;
+        }
+        return value + path.substring(key.length());
     }
 
     /** Map a real space path back to its logical shape for answers. */
@@ -117,7 +130,7 @@ public class IOCore {
         
         String key = mTrieTree.search(path);
         if (!TextUtils.isEmpty(key))
-            path = path.replace(key, Objects.requireNonNull(rule.get(key)));
+            path = splicePrefix(path, key, rule.get(key));
 
         return path;
     }
@@ -142,19 +155,24 @@ public class IOCore {
             rule.put(String.format("/data/data/%s/lib", packageName), packageInfo.nativeLibraryDir);
             rule.put(String.format("/data/user/%d/%s/lib", systemUserId, packageName), packageInfo.nativeLibraryDir);
 
-            rule.put(String.format("/data/data/%s", packageName), packageInfo.dataDir);
-            rule.put(String.format("/data/user/%d/%s", systemUserId, packageName), packageInfo.dataDir);
-            // Logical directory path answers map back to real directories:
-            // space user id form and device-protected form included.
+            // Rule order decides canonical answers: several logical forms
+            // share one real directory, and unredirect picks the first
+            // registered form. Register the native canonical shape first:
+            // /data/data/<pkg> for space user 0 (the /data/data symlink
+            // target), /data/user/<space>/<pkg> for other space users.
             int spaceUserId = BlackBoxCore.getUserId();
-            if (spaceUserId != systemUserId) {
+            if (spaceUserId == 0) {
+                rule.put(String.format("/data/data/%s", packageName), packageInfo.dataDir);
+            } else {
                 rule.put(String.format("/data/user/%d/%s", spaceUserId, packageName), packageInfo.dataDir);
+                rule.put(String.format("/data/data/%s", packageName), packageInfo.dataDir);
             }
+            rule.put(String.format("/data/user/%d/%s", systemUserId, packageName), packageInfo.dataDir);
             String deDataDir = BEnvironment.getDeDataDir(packageName, spaceUserId).getAbsolutePath();
             FileUtils.mkdirs(deDataDir);
-            rule.put(String.format("/data/user_de/%d/%s", systemUserId, packageName), deDataDir);
+            rule.put(String.format("/data/user_de/%d/%s", spaceUserId, packageName), deDataDir);
             if (spaceUserId != systemUserId) {
-                rule.put(String.format("/data/user_de/%d/%s", spaceUserId, packageName), deDataDir);
+                rule.put(String.format("/data/user_de/%d/%s", systemUserId, packageName), deDataDir);
             }
 
             
@@ -189,10 +207,11 @@ public class IOCore {
                         .getAbsolutePath());
 
                 
+                // Canonical shape first, same ordering rule as dataDir.
+                rule.put(String.format("/storage/emulated/%d", BlackBoxCore.getUserId()), external.getAbsolutePath());
                 rule.put("/sdcard", external.getAbsolutePath());
-                rule.put(String.format("/storage/emulated/%d", systemUserId), external.getAbsolutePath());
                 if (BlackBoxCore.getUserId() != systemUserId) {
-                    rule.put(String.format("/storage/emulated/%d", BlackBoxCore.getUserId()), external.getAbsolutePath());
+                    rule.put(String.format("/storage/emulated/%d", systemUserId), external.getAbsolutePath());
                 }
                 rule.put("/storage/self/primary", external.getAbsolutePath());
 
