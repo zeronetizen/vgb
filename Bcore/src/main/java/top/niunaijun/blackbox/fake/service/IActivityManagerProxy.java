@@ -703,6 +703,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 args[flagsIndex] = flags;
             }
 
+            // Host services only know the host user; a space user
+            // id in the call is rejected as cross-user there.
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof Integer
+                        && (Integer) args[i] == BActivityThread.getUserId()
+                        && (Integer) args[i] != BlackBoxCore.getHostUserId()) {
+                    args[i] = BlackBoxCore.getHostUserId();
+                }
+            }
             return method.invoke(who, args);
         }
 
@@ -744,6 +753,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             
             if (args[permissionIndex] != null) {
                 args[permissionIndex] = null;
+            }
+            // Host services only know the host user; a space user
+            // id in the call is rejected as cross-user there.
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof Integer
+                        && (Integer) args[i] == BActivityThread.getUserId()
+                        && (Integer) args[i] != BlackBoxCore.getHostUserId()) {
+                    args[i] = BlackBoxCore.getHostUserId();
+                }
             }
             return method.invoke(who, args);
         }

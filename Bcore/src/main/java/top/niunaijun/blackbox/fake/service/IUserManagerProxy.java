@@ -96,4 +96,20 @@ public class IUserManagerProxy extends BinderInvocationStub {
                     userId == 0 ? BRUserInfo.get().FLAG_PRIMARY() : 0);
         }
     }
+
+    @ProxyMethod("getProfileType")
+    public static class GetProfileType extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            return "android.os.usertype.full.PRIMARY";
+        }
+    }
+
+    @ProxyMethod("isProfile")
+    public static class IsProfile extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            return false;
+        }
+    }
 }
