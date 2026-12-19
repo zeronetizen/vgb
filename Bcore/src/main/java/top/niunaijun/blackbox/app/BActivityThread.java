@@ -412,10 +412,8 @@ public class BActivityThread extends IBActivityThread.Stub {
             LogicalPaths.rewriteApplicationInfo(applicationInfo, getUserId());
             BRLoadedApk.get(loadedApk)._set_mDataDir(applicationInfo.dataDir);
             BRLoadedApk.get(loadedApk)._set_mDataDirFile(new File(applicationInfo.dataDir));
-            if (applicationInfo.credentialProtectedDataDir != null) {
-                BRLoadedApk.get(loadedApk)._set_mCredentialProtectedDataDirFile(
-                        new File(applicationInfo.credentialProtectedDataDir));
-            }
+            BRLoadedApk.get(loadedApk)._set_mCredentialProtectedDataDirFile(
+                    new File(applicationInfo.dataDir));
             if (applicationInfo.deviceProtectedDataDir != null) {
                 BRLoadedApk.get(loadedApk)._set_mDeviceProtectedDataDirFile(
                         new File(applicationInfo.deviceProtectedDataDir));

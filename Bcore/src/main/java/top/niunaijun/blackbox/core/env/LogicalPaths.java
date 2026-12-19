@@ -111,7 +111,6 @@ public class LogicalPaths {
         ai.nativeLibraryDir = toLogical(ai.nativeLibraryDir, pkg, userId);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             ai.deviceProtectedDataDir = toLogical(ai.deviceProtectedDataDir, pkg, userId);
-            ai.credentialProtectedDataDir = toLogical(ai.credentialProtectedDataDir, pkg, userId);
             try {
                 if (BRApplicationInfoN.get(ai)._check_deviceEncryptedDataDir() != null) {
                     BRApplicationInfoN.get(ai)._set_deviceEncryptedDataDir(ai.deviceProtectedDataDir);
