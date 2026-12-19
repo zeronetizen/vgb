@@ -113,8 +113,6 @@ public class ModTestEntry implements ModuleEntry {
                                     ? "null"
                                     : call(options, "getNetworkCachePolicy"))
                             + " diskCache=" + describe(disk));
-                }
-
                     if (n <= 2) {
                         try {
                             Method read = params.thisObject.getClass()
