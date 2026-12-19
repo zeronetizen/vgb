@@ -404,6 +404,32 @@ public class BActivityThread extends IBActivityThread.Stub {
         assert packageContext != null;
         IOCore.get().enableRedirect(packageContext);
 
+        // Credential package classes resolve through the body
+        // classpath so guest credential requests reach the body
+        // store wiring. The guest dex loader is rebuilt with the
+        // delegating loader as parent, before the guest
+        // application is created and while ApplicationInfo still
+        // carries real paths, so references from guest classes
+        // resolve through the parent chain.
+        try {
+            ClassLoader guestLoader =
+                    BRLoadedApk.get(loadedApk).getClassLoader();
+            if (guestLoader != null) {
+                java.lang.reflect.Field field = loadedApk.getClass()
+                        .getDeclaredField("mClassLoader");
+                field.setAccessible(true);
+                field.set(loadedApk,
+                        top.niunaijun.blackbox.fake.service
+                                .CredentialClassLoader.wrapGuest(
+                                        applicationInfo, guestLoader));
+                Slog.d(TAG, "credential class loader live for "
+                        + packageName);
+            }
+        } catch (Throwable t) {
+            Slog.w(TAG, "credential class loader install failed for "
+                    + packageName + ": " + t);
+        }
+
         // Directory path answers flip to logical shapes now that file
         // redirection is live: ApplicationInfo fields plus the LoadedApk
         // directory files Context answers derive from. Actual file
@@ -422,31 +448,6 @@ public class BActivityThread extends IBActivityThread.Stub {
                     + " dataDir=" + applicationInfo.dataDir);
         } catch (Throwable t) {
             Slog.w(TAG, "logical directory answer flip failed for " + packageName + ": " + t);
-        }
-
-        // Credential package classes resolve through the body
-        // classpath so guest credential requests reach the body
-        // store wiring. Installed before the guest application
-        // is created, so no guest copy is defined first.
-        try {
-            ClassLoader guestLoader =
-                    BRLoadedApk.get(loadedApk).getClassLoader();
-            if (guestLoader != null
-                    && !(guestLoader instanceof
-                    top.niunaijun.blackbox.fake.service
-                            .CredentialClassLoader)) {
-                java.lang.reflect.Field field = loadedApk.getClass()
-                        .getDeclaredField("mClassLoader");
-                field.setAccessible(true);
-                field.set(loadedApk,
-                        new top.niunaijun.blackbox.fake.service
-                                .CredentialClassLoader(guestLoader));
-                Slog.d(TAG, "credential class loader live for "
-                        + packageName);
-            }
-        } catch (Throwable t) {
-            Slog.w(TAG, "credential class loader install failed for "
-                    + packageName + ": " + t);
         }
 
         AppBindData bindData = new AppBindData();

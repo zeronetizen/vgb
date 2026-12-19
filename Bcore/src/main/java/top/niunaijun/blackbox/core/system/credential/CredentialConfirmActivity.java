@@ -38,7 +38,14 @@ public class CredentialConfirmActivity extends Activity {
                 context, CredentialConfirmActivity.class);
         intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
                 | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        context.startActivity(intent);
+        Slog.d(TAG, "confirm launch title=" + title
+                + " context=" + context.getClass().getSimpleName());
+        try {
+            context.startActivity(intent);
+        } catch (Throwable t) {
+            Slog.w(TAG, "confirm launch failed", t);
+            return false;
+        }
         try {
             boolean done = latch.await(120, TimeUnit.SECONDS);
             Slog.d(TAG, "confirm done=" + done
