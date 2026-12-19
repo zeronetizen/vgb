@@ -450,6 +450,14 @@ public class BActivityThread extends IBActivityThread.Stub {
         try {
             LogicalPaths.rewriteApplicationInfo(applicationInfo, getUserId());
             BRLoadedApk.get(loadedApk)._set_mApplicationInfo(applicationInfo);
+            try {
+                ApplicationInfo loadedInfo =
+                        BRLoadedApk.get(loadedApk).mApplicationInfo();
+                if (loadedInfo != null && loadedInfo != applicationInfo) {
+                    LogicalPaths.rewriteApplicationInfo(loadedInfo, getUserId());
+                }
+            } catch (Throwable ignored) {
+            }
             BRLoadedApk.get(loadedApk)._set_mDataDir(applicationInfo.dataDir);
             BRLoadedApk.get(loadedApk)._set_mDataDirFile(new File(applicationInfo.dataDir));
             BRLoadedApk.get(loadedApk)._set_mCredentialProtectedDataDirFile(

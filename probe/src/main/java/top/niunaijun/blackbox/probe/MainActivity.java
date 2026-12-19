@@ -200,6 +200,7 @@ public class MainActivity extends Activity {
         put(o, "packageName", this::getPackageName);
         put(o, "moduleMarker", this::moduleMarker);
         put(o, "uid", Process::myUid);
+        put(o, "aiUid", () -> getApplicationInfo().uid);
         put(o, "pid", Process::myPid);
         put(o, "processName", () -> {
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
