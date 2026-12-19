@@ -677,6 +677,11 @@ public class MainActivity extends Activity {
             File f = sm.getPrimaryStorageVolume().getDirectory();
             return f == null ? null : f.getAbsolutePath();
         });
+        put(o, "noBackupFilesDir", () -> getNoBackupFilesDir().getAbsolutePath());
+        put(o, "databasePath", () -> getDatabasePath("probe_check.db").getAbsolutePath());
+        put(o, "canonicalCacheDir", () -> getCacheDir().getCanonicalPath());
+        put(o, "canonicalDataDir", () -> getDataDir().getCanonicalPath());
+        put(o, "appDirIcons", () -> getDir("icons", MODE_PRIVATE).getAbsolutePath());
         put(o, "pmDataDir", () -> getPackageManager()
                 .getApplicationInfo(getPackageName(), 0).dataDir);
         put(o, "filesDirWriteRead", () -> writeReadCheck(getFilesDir()));
