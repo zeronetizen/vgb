@@ -509,7 +509,6 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         }
     }
 
-    @ProxyMethod("getIntentSender")
     // Host services only know the host user; a trailing space
     // user id argument is rejected as cross-user there. The
     // space identity stays in the stub records saved above.
@@ -524,6 +523,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         }
     }
 
+    @ProxyMethod("getIntentSender")
     public static class GetIntentSender extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
