@@ -224,15 +224,9 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                         if (!session.dir.exists()) {
                             session.dir.mkdirs();
                         }
-                        ParcelFileDescriptor pfd = ParcelFileDescriptor.open(target,
-                                ParcelFileDescriptor.MODE_CREATE
-                                        | ParcelFileDescriptor.MODE_READ_WRITE);
-                        if (offset > 0) {
-                            Os.lseek(pfd.getFileDescriptor(), offset, OsConstants.SEEK_SET);
-                        }
                         Slog.d(TAG, "session " + session.id + " openWrite name=" + fileName
                                 + " offset=" + offset);
-                        return pfd;
+                        return openWriteTarget(target, offset);
                     }
                     case "openRead": {
                         String fileName = (String) args[0];
@@ -319,6 +313,43 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
         };
         return Proxy.newProxyInstance(sessionInterface.getClassLoader(),
                 new Class<?>[]{sessionInterface}, handler);
+    }
+
+    /**
+     * The guest framework wraps the returned descriptor in a bridge
+     * stream that speaks a small command protocol for fsync and close,
+     * so the descriptor must come from the platform bridge that serves
+     * that protocol into the target file. Fall back to the raw file
+     * descriptor when the bridge is unavailable.
+     */
+    private static ParcelFileDescriptor openWriteTarget(File target, long offset)
+            throws Exception {
+        try {
+            Class<?> bridgeClass = Class.forName("android.os.FileBridge");
+            Object bridge = bridgeClass.getDeclaredConstructor().newInstance();
+            Method setTarget = bridgeClass.getMethod("setTargetFile", File.class);
+            setTarget.invoke(bridge, target);
+            if (offset > 0) {
+                try {
+                    bridgeClass.getMethod("setTargetFileOffset", long.class)
+                            .invoke(bridge, offset);
+                } catch (Throwable ignored) {
+                }
+            }
+            bridgeClass.getMethod("start").invoke(bridge);
+            Object socket = bridgeClass.getMethod("getClientSocket").invoke(bridge);
+            Slog.d(TAG, "openWrite bridge ready file=" + target.getName());
+            return (ParcelFileDescriptor) socket;
+        } catch (Throwable t) {
+            Slog.w(TAG, "openWrite bridge unavailable, raw file: " + t);
+            ParcelFileDescriptor pfd = ParcelFileDescriptor.open(target,
+                    ParcelFileDescriptor.MODE_CREATE
+                            | ParcelFileDescriptor.MODE_READ_WRITE);
+            if (offset > 0) {
+                Os.lseek(pfd.getFileDescriptor(), offset, OsConstants.SEEK_SET);
+            }
+            return pfd;
+        }
     }
 
     private static void commitSession(final SpaceSession session, final IntentSender sender) {
