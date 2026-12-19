@@ -68,11 +68,10 @@ public class SystemCredentialProviderService
         Slog.d(TAG, "begin create caller=" + callingPackage);
         List<CreateEntry> entries = new ArrayList<>();
         int code = 1000;
-        for (BeginCreateCredentialRequest option
-                : request.getBeginCreateCredentialOptions()) {
-            if (option instanceof BeginCreatePublicKeyCredentialRequest) {
+        {
+            if (request instanceof BeginCreatePublicKeyCredentialRequest) {
                 BeginCreatePublicKeyCredentialRequest pk =
-                        (BeginCreatePublicKeyCredentialRequest) option;
+                        (BeginCreatePublicKeyCredentialRequest) request;
                 String accountName = "credential";
                 try {
                     JSONObject user = new JSONObject(pk.getRequestJson())
@@ -84,13 +83,14 @@ public class SystemCredentialProviderService
                 } catch (Exception e) {
                     Slog.w(TAG, "create request parse failed", e);
                 }
-                entries.add(new CreateEntry(accountName,
+                entries.add(new CreateEntry.Builder(accountName,
                         pendingIntent("create", pk.getRequestJson(),
-                                callingPackage, code++)));
+                                callingPackage, code++)).build());
             }
         }
         Slog.d(TAG, "begin create entries=" + entries.size());
-        callback.onResult(new BeginCreateCredentialResponse(entries));
+        callback.onResult(new BeginCreateCredentialResponse.Builder()
+                .setCreateEntries(entries).build());
     }
 
     @Override
@@ -117,11 +117,11 @@ public class SystemCredentialProviderService
                         JSONObject entry = matching.getJSONObject(i);
                         String userName = entry.optString("userName",
                                 "credential");
-                        entries.add(new PublicKeyCredentialEntry(
-                                this, userName,
+                        entries.add(new PublicKeyCredentialEntry.Builder(
+                                userName,
                                 pendingIntent("get", pk.getRequestJson(),
-                                        callingPackage, code++),
-                                pk, userName, null, null, false));
+                                        callingPackage, code++), pk)
+                                .setDisplayName(userName).build());
                     }
                 } catch (Exception e) {
                     Slog.w(TAG, "get matching failed", e);
@@ -129,7 +129,8 @@ public class SystemCredentialProviderService
             }
         }
         Slog.d(TAG, "begin get entries=" + entries.size());
-        callback.onResult(new BeginGetCredentialResponse(entries));
+        callback.onResult(new BeginGetCredentialResponse.Builder()
+                .setCredentialEntries(entries).build());
     }
 
     @Override
