@@ -27,6 +27,9 @@ public interface LoadedApk {
     ApplicationInfo mApplicationInfo();
 
     @BField
+    void _set_mApplicationInfo(ApplicationInfo applicationInfo);
+
+    @BField
     File mCredentialProtectedDataDirFile();
 
     @BField

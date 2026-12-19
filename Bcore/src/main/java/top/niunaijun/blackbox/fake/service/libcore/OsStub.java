@@ -94,7 +94,7 @@ public class OsStub extends ClassInvocationStub {
             return callUid;
 
         if (BActivityThread.isThreadInit() && BActivityThread.currentActivityThread().isInit()) {
-            return BActivityThread.getBAppId();
+            return BActivityThread.getBUid();
         } else {
             return BlackBoxCore.getHostUid();
         }

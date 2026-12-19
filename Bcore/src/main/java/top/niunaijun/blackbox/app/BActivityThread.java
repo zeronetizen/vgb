@@ -449,6 +449,7 @@ public class BActivityThread extends IBActivityThread.Stub {
         // access under these paths is redirected to real directories.
         try {
             LogicalPaths.rewriteApplicationInfo(applicationInfo, getUserId());
+            BRLoadedApk.get(loadedApk)._set_mApplicationInfo(applicationInfo);
             BRLoadedApk.get(loadedApk)._set_mDataDir(applicationInfo.dataDir);
             BRLoadedApk.get(loadedApk)._set_mDataDirFile(new File(applicationInfo.dataDir));
             BRLoadedApk.get(loadedApk)._set_mCredentialProtectedDataDirFile(
