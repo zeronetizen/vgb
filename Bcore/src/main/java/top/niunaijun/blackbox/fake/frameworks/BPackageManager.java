@@ -108,13 +108,29 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
                     intentToResolve.resolveTypeIfNeeded(BlackBoxCore.getContext().getContentResolver()),
                     userId);
         }
-        if (ris == null || ris.size() <= 0) {
-            return null;
+        ResolveInfo chosen = null;
+        if (ris != null) {
+            for (ResolveInfo ri : ris) {
+                if (ri != null && ri.activityInfo != null
+                        && ri.activityInfo.packageName != null
+                        && ri.activityInfo.name != null) {
+                    chosen = ri;
+                    break;
+                }
+            }
+        }
+        if (chosen == null) {
+            // Record may be stale after a host-side update; the service
+            // refreshes on query, so fall back to the host launch component
+            // instead of failing with a null activity.
+            Log.w(TAG, "no usable launch activity in space record for " + packageName
+                    + ", using fallback launch intent");
+            return createFallbackLaunchIntent(packageName);
         }
         Intent intent = new Intent(intentToResolve);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        intent.setClassName(ris.get(0).activityInfo.packageName,
-                ris.get(0).activityInfo.name);
+        intent.setClassName(chosen.activityInfo.packageName,
+                chosen.activityInfo.name);
         return intent;
     }
     

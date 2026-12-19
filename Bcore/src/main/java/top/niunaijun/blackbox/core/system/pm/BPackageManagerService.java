@@ -70,6 +70,7 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
         IntentFilter filter = new IntentFilter();
         filter.addAction("android.intent.action.PACKAGE_ADDED");
         filter.addAction("android.intent.action.PACKAGE_REMOVED");
+        filter.addAction("android.intent.action.PACKAGE_REPLACED");
         filter.addDataScheme("package");
         BlackBoxCore.getContext()
                 .registerReceiver(mPackageChangedHandler, filter);
@@ -79,17 +80,98 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
         @Override
         public void onReceive(Context context, Intent intent) {
             String action = intent.getAction();
-            if (!TextUtils.isEmpty(action)) {
-                if ("android.intent.action.PACKAGE_ADDED".equals(action) || "android.intent.action.PACKAGE_REMOVED".equals(action)) {
-                    mSettings.scanPackage();
+            if (TextUtils.isEmpty(action)) return;
+            String packageName = intent.getData() != null ? intent.getData().getSchemeSpecificPart() : null;
+            boolean replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false);
+            Slog.d(TAG, "host package changed: action=" + action + " package=" + packageName + " replacing=" + replacing);
+            if (packageName != null && mPackages.containsKey(packageName)) {
+                // Update/reinstall of a host package that exists in the space:
+                // refresh that record and its components. During the replacing
+                // window the host package may be briefly absent; the scan
+                // keeps the record then, and PACKAGE_ADDED refreshes it after.
+                refreshPackageRecord(packageName);
+            } else if (packageName == null) {
+                mSettings.scanPackage();
+                synchronized (mPackages) {
+                    for (BPackageSettings value : mPackages.values()) {
+                        mComponentResolver.removeAllComponents(value.pkg);
+                        mComponentResolver.addAllComponents(value.pkg);
+                    }
                 }
             }
         }
     };
 
+    /**
+     * Re-scan one space package record from its saved settings (refreshing
+     * source path, components and signatures when the host package changed)
+     * and rebuild its entries in the component resolver.
+     */
+    public void refreshPackageRecord(String packageName) {
+        BPackage oldPkg;
+        synchronized (mPackages) {
+            BPackageSettings ps = mPackages.get(packageName);
+            if (ps == null) return;
+            oldPkg = ps.pkg;
+        }
+        mSettings.scanPackage(packageName);
+        synchronized (mPackages) {
+            BPackageSettings ps = mPackages.get(packageName);
+            if (oldPkg != null) {
+                mComponentResolver.removeAllComponents(oldPkg);
+            }
+            if (ps != null) {
+                if (ps.pkg != oldPkg) {
+                    mComponentResolver.removeAllComponents(ps.pkg);
+                }
+                mComponentResolver.addAllComponents(ps.pkg);
+                Slog.d(TAG, "package record refreshed: " + packageName
+                        + " version=" + ps.pkg.mVersionCode
+                        + " source=" + ps.pkg.baseCodePath);
+            } else {
+                Slog.w(TAG, "package record gone after refresh: " + packageName);
+            }
+        }
+    }
+
+    /**
+     * Launch/query-time self-heal: if the host package behind a space record
+     * was updated while this process was not listening, refresh the record
+     * before answering.
+     */
+    public void refreshPackageRecordIfStale(String packageName) {
+        if (packageName == null) return;
+        BPackageSettings ps;
+        synchronized (mPackages) {
+            ps = mPackages.get(packageName);
+        }
+        if (ps == null || ps.installOption == null
+                || !ps.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
+            return;
+        }
+        try {
+            PackageInfo hostInfo = BlackBoxCore.getPackageManager()
+                    .getPackageInfo(packageName, 0);
+            String hostSource = hostInfo.applicationInfo != null
+                    ? hostInfo.applicationInfo.sourceDir : null;
+            if (hostInfo.versionCode != ps.pkg.mVersionCode
+                    || (hostSource != null && !hostSource.equals(ps.pkg.baseCodePath))) {
+                Slog.d(TAG, "stale space record at query time, refreshing: " + packageName
+                        + " recordVersion=" + ps.pkg.mVersionCode
+                        + " hostVersion=" + hostInfo.versionCode);
+                refreshPackageRecord(packageName);
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            Slog.w(TAG, "host package absent at query time, keep record: " + packageName);
+        } catch (Throwable t) {
+            Slog.w(TAG, "stale check failed for " + packageName + ": " + t);
+        }
+    }
+
     @Override
     public ApplicationInfo getApplicationInfo(String packageName, int flags, int userId) {
         if (!sUserManager.exists(userId)) return null;
+        refreshPackageRecordIfStale(packageName);
         if (Objects.equals(packageName, BlackBoxCore.getHostPkg())) {
             try {
                 return BlackBoxCore.getPackageManager().getApplicationInfo(packageName, flags);
@@ -265,6 +347,7 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
     @Override
     public PackageInfo getPackageInfo(String packageName, int flags, int userId) {
         if (!sUserManager.exists(userId)) return null;
+        refreshPackageRecordIfStale(packageName);
         if (Objects.equals(packageName, BlackBoxCore.getHostPkg())) {
             try {
                 return BlackBoxCore.getPackageManager().getPackageInfo(packageName, flags);
@@ -413,6 +496,7 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
     public List<ResolveInfo> queryIntentActivities(Intent intent, int flags, String resolvedType, int userId) throws RemoteException {
         if (!sUserManager.exists(userId)) return Collections.emptyList();
         final String pkgName = intent.getPackage();
+        refreshPackageRecordIfStale(pkgName);
         ComponentName comp = intent.getComponent();
         if (comp == null) {
             if (intent.getSelector() != null) {

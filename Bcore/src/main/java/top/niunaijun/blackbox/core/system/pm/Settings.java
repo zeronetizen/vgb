@@ -206,13 +206,32 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
             BPackageSettings bPackageSettings = new BPackageSettings(packageSettingsIn);
             bPackageSettings.pkg.mExtras = bPackageSettings;
             if (bPackageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
-                PackageInfo packageInfo = BlackBoxCore.getPackageManager().getPackageInfo(packageName, PackageManager.GET_META_DATA);
+                PackageInfo packageInfo;
+                try {
+                    packageInfo = BlackBoxCore.getPackageManager().getPackageInfo(packageName, PackageManager.GET_META_DATA);
+                } catch (PackageManager.NameNotFoundException e) {
+                    // Host package is mid-update or temporarily absent: keep the
+                    // space record as-is instead of deleting it. A later scan
+                    // (package added broadcast or launch-time check) refreshes it.
+                    Slog.w(TAG, "host package not found, keep space record: " + packageName);
+                    bPackageSettings.pkg.applicationInfo = PackageManagerCompat.generateApplicationInfo(bPackageSettings.pkg, 0, BPackageUserState.create(), 0);
+                    mPackages.put(bPackageSettings.pkg.packageName, bPackageSettings);
+                    return;
+                }
                 String currPackageSourcePath = packageInfo.applicationInfo.sourceDir;
-                if (!currPackageSourcePath.equals(bPackageSettings.pkg.baseCodePath)) {
-                    
+                boolean sourceChanged = !currPackageSourcePath.equals(bPackageSettings.pkg.baseCodePath);
+                boolean versionChanged = packageInfo.versionCode != bPackageSettings.pkg.mVersionCode;
+                if (sourceChanged || versionChanged) {
+                    Slog.d(TAG, "host package updated, refresh space record: " + packageName
+                            + " sourceChanged=" + sourceChanged + " versionChanged=" + versionChanged
+                            + " oldVersion=" + bPackageSettings.pkg.mVersionCode
+                            + " newVersion=" + packageInfo.versionCode);
                     BProcessManagerService.get().killAllByPackageName(bPackageSettings.pkg.packageName);
                     BPackageSettings newPkg = reInstallBySystem(packageInfo, bPackageSettings.installOption);
                     bPackageSettings.pkg = newPkg.pkg;
+                    bPackageSettings.pkg.mExtras = bPackageSettings;
+                } else {
+                    bPackageSettings.pkg.applicationInfo = PackageManagerCompat.generateApplicationInfo(bPackageSettings.pkg, 0, BPackageUserState.create(), 0);
                 }
             } else {
                 bPackageSettings.pkg.applicationInfo = PackageManagerCompat.generateApplicationInfo(bPackageSettings.pkg, 0, BPackageUserState.create(), 0);
