@@ -451,27 +451,35 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             try {
                 Class<?> cls = Class.forName("android.content.pm.InstallSourceInfo");
                 // Constructor shape varies by release (a package-source int
-                // was added later); fill strings with null, ints with 0
-                // (unspecified), which matches the unknown-installer answer.
-                for (java.lang.reflect.Constructor<?> ctor : cls.getDeclaredConstructors()) {
-                    Class<?>[] types = ctor.getParameterTypes();
-                    Object[] initArgs = new Object[types.length];
-                    boolean supported = true;
-                    for (int i = 0; i < types.length; i++) {
-                        if (types[i] == String.class) initArgs[i] = (i == 0) ? "com.android.shell" : null;
-                        else if (!types[i].isPrimitive()) initArgs[i] = null;
-                        else if (types[i] == boolean.class) initArgs[i] = false;
-                        else if (types[i] == long.class) initArgs[i] = 0L;
-                        else if (types[i] == float.class) initArgs[i] = 0f;
-                        else if (types[i] == double.class) initArgs[i] = 0d;
-                        else if (types[i] == char.class) initArgs[i] = (char) 0;
-                        else initArgs[i] = 0;
+                // was added later) and parcel constructors sit alongside;
+                // only the string-first shapes are answers. Prefer the
+                // all-unknown shape a local install records, then the
+                // shell-initiated shape.
+                for (String initiating : new String[]{null, "com.android.shell"}) {
+                    for (java.lang.reflect.Constructor<?> ctor : cls.getDeclaredConstructors()) {
+                        Class<?>[] types = ctor.getParameterTypes();
+                        if (types.length == 0 || types[0] != String.class) continue;
+                        Object[] initArgs = new Object[types.length];
+                        for (int i = 0; i < types.length; i++) {
+                            if (types[i] == String.class) initArgs[i] = (i == 0) ? initiating : null;
+                            else if (!types[i].isPrimitive()) initArgs[i] = null;
+                            else if (types[i] == boolean.class) initArgs[i] = false;
+                            else if (types[i] == long.class) initArgs[i] = 0L;
+                            else if (types[i] == float.class) initArgs[i] = 0f;
+                            else if (types[i] == double.class) initArgs[i] = 0d;
+                            else if (types[i] == char.class) initArgs[i] = (char) 0;
+                            else initArgs[i] = 0;
+                        }
+                        try {
+                            ctor.setAccessible(true);
+                            Object info = ctor.newInstance(initArgs);
+                            Slog.d(TAG, "install source query -> initiating=" + initiating
+                                    + ", installing unknown (local install)");
+                            return info;
+                        } catch (Throwable ignored) {
+                            // try the next constructor shape
+                        }
                     }
-                    if (!supported) continue;
-                    ctor.setAccessible(true);
-                    Object info = ctor.newInstance(initArgs);
-                    Slog.d(TAG, "install source query -> initiating shell, installing unknown (local install)");
-                    return info;
                 }
                 throw new NoSuchMethodException("no supported InstallSourceInfo constructor");
             } catch (Throwable t) {
