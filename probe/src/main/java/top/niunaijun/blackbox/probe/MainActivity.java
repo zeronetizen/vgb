@@ -458,6 +458,175 @@ public class MainActivity extends Activity {
             Log.d(TAG, "dbg iconFetch " + r);
             return r;
         });
+        put(o, "iconGate", () -> {
+            JSONObject r = new JSONObject();
+            PackageManager pm = getPackageManager();
+            String[] pkgs = {"com.duckduckgo.mobile.android",
+                    "org.fdroid.fdroid", getPackageName(),
+                    "top.niunaijun.blackbox"};
+            for (String pkg : pkgs) {
+                JSONObject p = new JSONObject();
+                try {
+                    ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                    p.put("found", ai != null);
+                    if (ai != null) {
+                        p.put("iconRes", ai.icon);
+                        p.put("sourceDir", String.valueOf(ai.sourceDir));
+                        android.graphics.drawable.Drawable d =
+                                ai.loadUnbadgedIcon(pm);
+                        p.put("drawable", d == null ? "null"
+                                : d.getClass().getSimpleName());
+                        if (d != null) {
+                            p.put("intrinsic", d.getIntrinsicWidth()
+                                    + "x" + d.getIntrinsicHeight());
+                            if (Build.VERSION.SDK_INT >= 30) {
+                                p.put("isDefaultIcon",
+                                        pm.isDefaultApplicationIcon(d));
+                            }
+                        }
+                    }
+                } catch (Throwable t) {
+                    p.put("error", t.getClass().getSimpleName()
+                            + ":" + t.getMessage());
+                }
+                r.put(pkg, p);
+            }
+            ConnectivityManager cm = (ConnectivityManager)
+                    getSystemService(Context.CONNECTIVITY_SERVICE);
+            JSONObject c = new JSONObject();
+            Network active = cm.getActiveNetwork();
+            c.put("activePresent", active != null);
+            NetworkCapabilities caps = active == null ? null
+                    : cm.getNetworkCapabilities(active);
+            if (caps != null) {
+                JSONArray capList = new JSONArray();
+                for (int i = 0; i <= 30; i++) {
+                    if (caps.hasCapability(i)) capList.put(i);
+                }
+                c.put("capabilities", capList);
+                JSONArray tr = new JSONArray();
+                for (int i = 0; i <= 9; i++) {
+                    if (caps.hasTransport(i)) tr.put(i);
+                }
+                c.put("transports", tr);
+                c.put("downKbps", caps.getLinkDownstreamBandwidthKbps());
+                c.put("upKbps", caps.getLinkUpstreamBandwidthKbps());
+            }
+            c.put("metered", cm.isActiveNetworkMetered());
+            try {
+                c.put("restrictBackground", cm.getRestrictBackgroundStatus());
+            } catch (Throwable t) {
+                c.put("restrictBackgroundError",
+                        t.getClass().getSimpleName() + ":" + t.getMessage());
+            }
+            try {
+                android.net.ProxyInfo proxy = cm.getDefaultProxy();
+                c.put("defaultProxy", proxy == null ? "null"
+                        : proxy.getHost() + ":" + proxy.getPort());
+            } catch (Throwable t) {
+                c.put("defaultProxyError",
+                        t.getClass().getSimpleName() + ":" + t.getMessage());
+            }
+            android.net.NetworkInfo ani = cm.getActiveNetworkInfo();
+            c.put("activeInfo", ani == null ? "null"
+                    : ani.getTypeName() + "/connected=" + ani.isConnected()
+                    + "/available=" + ani.isAvailable()
+                    + "/roaming=" + ani.isRoaming());
+            c.put("allNetworks", cm.getAllNetworks().length);
+            android.net.LinkProperties lp = active == null ? null
+                    : cm.getLinkProperties(active);
+            c.put("linkProps", lp == null ? "null"
+                    : "iface=" + lp.getInterfaceName()
+                    + " dns=" + lp.getDnsServers().size()
+                    + " routes=" + lp.getRoutes().size());
+            // Default-network callback delivery, as a state-flow style
+            // consumer would observe it.
+            java.util.List<String> events =
+                    java.util.Collections.synchronizedList(
+                            new java.util.ArrayList<>());
+            ConnectivityManager.NetworkCallback callback =
+                    new ConnectivityManager.NetworkCallback() {
+                        @Override
+                        public void onAvailable(Network network) {
+                            events.add("available");
+                        }
+
+                        @Override
+                        public void onCapabilitiesChanged(Network network,
+                                NetworkCapabilities nc) {
+                            events.add("caps internet="
+                                    + nc.hasCapability(12)
+                                    + " notMetered=" + nc.hasCapability(11)
+                                    + " validated=" + nc.hasCapability(16));
+                        }
+
+                        @Override
+                        public void onLost(Network network) {
+                            events.add("lost");
+                        }
+
+                        @Override
+                        public void onUnavailable() {
+                            events.add("unavailable");
+                        }
+
+                        @Override
+                        public void onBlockedStatusChanged(Network network,
+                                boolean blocked) {
+                            events.add("blocked=" + blocked);
+                        }
+                    };
+            try {
+                cm.registerDefaultNetworkCallback(callback);
+                c.put("callbackRegistered", true);
+            } catch (Throwable t) {
+                c.put("callbackRegistered", "error:"
+                        + t.getClass().getSimpleName() + ":" + t.getMessage());
+            }
+            Thread.sleep(3000);
+            try {
+                cm.unregisterNetworkCallback(callback);
+            } catch (Throwable ignored) {
+            }
+            c.put("callbackEvents", new JSONArray(events));
+            r.put("connectivityDetail", c);
+            JSONObject proxySel = new JSONObject();
+            try {
+                java.util.List<java.net.Proxy> selected =
+                        java.net.ProxySelector.getDefault().select(
+                                new java.net.URI("https://f-droid.org/"));
+                JSONArray arr = new JSONArray();
+                for (java.net.Proxy px : selected) {
+                    arr.put(px.type() + ":" + px.address());
+                }
+                proxySel.put("selected", arr);
+            } catch (Throwable t) {
+                proxySel.put("error", t.getClass().getSimpleName()
+                        + ":" + t.getMessage());
+            }
+            for (String key : new String[]{"http.proxyHost", "http.proxyPort",
+                    "https.proxyHost", "https.proxyPort"}) {
+                proxySel.put(key, String.valueOf(System.getProperty(key)));
+            }
+            r.put("proxySelector", proxySel);
+            android.os.StatFs statFs =
+                    new android.os.StatFs(getCacheDir().getAbsolutePath());
+            JSONObject sf = new JSONObject();
+            sf.put("totalBytes", statFs.getTotalBytes());
+            sf.put("availableBytes", statFs.getAvailableBytes());
+            sf.put("cacheDir", getCacheDir().getAbsolutePath());
+            sf.put("cacheWritable", getCacheDir().canWrite());
+            r.put("statFs", sf);
+            android.os.PowerManager power = (android.os.PowerManager)
+                    getSystemService(Context.POWER_SERVICE);
+            JSONObject pw = new JSONObject();
+            pw.put("powerSave", power.isPowerSaveMode());
+            pw.put("deviceIdle", power.isDeviceIdleMode());
+            pw.put("interactive", power.isInteractive());
+            r.put("power", pw);
+            Log.d(TAG, "dbg iconGate " + r);
+            return r;
+        });
         put(o, "spaceMarker", () -> {
             JSONObject r = new JSONObject();
             java.io.File marker = new java.io.File(getFilesDir(), "space-marker.txt");
