@@ -377,6 +377,35 @@ public class MainActivity extends Activity {
             Log.d(TAG, "dbg imageChain " + r);
             return r;
         });
+        put(o, "dnsAndOkHttp", () -> {
+            JSONObject r = new JSONObject();
+            try {
+                java.net.InetAddress[] addrs =
+                        java.net.InetAddress.getAllByName("f-droid.org");
+                r.put("dnsCount", addrs.length);
+                r.put("dnsFirst", addrs.length > 0 ? addrs[0].getHostAddress() : "none");
+            } catch (Throwable t) {
+                r.put("dnsError", t.getClass().getSimpleName() + ":" + t.getMessage());
+            }
+            try {
+                okhttp3.OkHttpClient client = new okhttp3.OkHttpClient.Builder()
+                        .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                        .build();
+                okhttp3.Request request = new okhttp3.Request.Builder()
+                        .url("https://f-droid.org/repo/icons-640/org.fdroid.fdroid.2030000.png")
+                        .build();
+                try (okhttp3.Response response = client.newCall(request).execute()) {
+                    r.put("okhttpCode", response.code());
+                    r.put("okhttpBytes", response.body() == null ? -1
+                            : response.body().bytes().length);
+                }
+            } catch (Throwable t) {
+                r.put("okhttpError", t.getClass().getSimpleName() + ":" + t.getMessage());
+            }
+            Log.d(TAG, "dbg dnsAndOkHttp " + r);
+            return r;
+        });
         put(o, "accountTypes", () -> {
             AccountManager am = AccountManager.get(this);
             JSONArray arr = new JSONArray();
