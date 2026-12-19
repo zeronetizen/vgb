@@ -525,6 +525,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 }
             }
             IInterface invoke = (IInterface) method.invoke(who, args);
+            if (invoke != null && type == ActivityManagerCompat.INTENT_SENDER_BROADCAST
+                    && intents.length > 0) {
+                IPackageInstallerProxy.recordResultIntent(invoke.asBinder(), intents[0]);
+            }
             if (invoke != null) {
                 String[] packagesForUid = BPackageManager.get().getPackagesForUid(BActivityThread.getCallingBUid());
                 if (packagesForUid.length < 1) {

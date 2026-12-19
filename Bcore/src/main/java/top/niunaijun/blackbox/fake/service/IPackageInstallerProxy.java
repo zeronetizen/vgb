@@ -184,7 +184,10 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
         // the system intent sender would deliver to the host copy of the
         // guest package, so when the target intent can be read back from
         // the sender, deliver it through the guest broadcast path instead.
-        Intent target = extractTargetIntent(sender);
+        Intent target = lookupRecordedIntent(sender);
+        if (target == null) {
+            target = extractTargetIntent(sender);
+        }
         if (target != null) {
             try {
                 Intent deliver = new Intent(target);
@@ -209,6 +212,37 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
         } catch (Throwable t) {
             Slog.w(TAG, "result send failed status=" + status + " pkg=" + packageName + ": " + t);
         }
+    }
+
+    private static final Map<IBinder, Intent> sResultIntents = new ConcurrentHashMap<>();
+
+    /**
+     * Broadcast pending intents created by the guest are recorded here
+     * (keyed by their sender binder) so installer results can be
+     * delivered to the guest receiver instead of the host copy.
+     */
+    public static void recordResultIntent(IBinder binder, Intent intent) {
+        if (binder != null && intent != null) {
+            sResultIntents.put(binder, new Intent(intent));
+            Slog.d(TAG, "result intent recorded action=" + intent.getAction());
+        }
+    }
+
+    private static Intent lookupRecordedIntent(IntentSender sender) {
+        try {
+            java.lang.reflect.Field target =
+                    IntentSender.class.getDeclaredField("mTarget");
+            target.setAccessible(true);
+            Object value = target.get(sender);
+            if (value instanceof IInterface) {
+                Intent recorded = sResultIntents.get(((IInterface) value).asBinder());
+                Slog.d(TAG, "result intent lookup found=" + (recorded != null));
+                return recorded;
+            }
+        } catch (Throwable t) {
+            Slog.w(TAG, "result intent lookup failed: " + t);
+        }
+        return null;
     }
 
     private static Intent extractTargetIntent(Object holder) {
