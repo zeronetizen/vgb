@@ -181,6 +181,8 @@ public class MainActivity extends Activity {
         });
         put(o, "cmdline", () -> readFirstLine("/proc/self/cmdline").replace('\0', ' ').trim());
         put(o, "installer", () -> getPackageManager().getInstallerPackageName(getPackageName()));
+        put(o, "installSourceInstalling", () -> Build.VERSION.SDK_INT < 30 ? "unavailable:sdk<30"
+                : getPackageManager().getInstallSourceInfo(getPackageName()).getInstallingPackageName());
         ApplicationInfo ai = getApplicationInfo();
         put(o, "sourceDir", () -> ai.sourceDir);
         put(o, "dataDir", () -> ai.dataDir);
@@ -321,8 +323,13 @@ public class MainActivity extends Activity {
             Object bm = getSystemService("biometric");
             if (bm == null) return "unavailable:no-service";
             Method m = bm.getClass().getMethod("canAuthenticate", int.class);
-            Object r = m.invoke(bm, 0x000F /* BIOMETRIC_STRONG | DEVICE_CREDENTIAL approx */);
-            return String.valueOf(r);
+            try {
+                Object r = m.invoke(bm, 0x000F | 0x8000 /* BIOMETRIC_STRONG | DEVICE_CREDENTIAL */);
+                return String.valueOf(r);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable c = e.getCause();
+                return "error:" + (c == null ? "unknown" : c.getClass().getSimpleName());
+            }
         });
         put(o, "credentialManager", () -> {
             if (Build.VERSION.SDK_INT < 34) return "unavailable:sdk<34";

@@ -8,7 +8,12 @@ import android.os.Environment;
 import android.os.Process;
 import android.text.TextUtils;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,9 +22,10 @@ import java.util.Objects;
 import java.util.Set;
 
 import top.niunaijun.blackbox.BlackBoxCore;
-
+import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.utils.FileUtils;
+import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.TrieTree;
 
 
@@ -179,5 +185,71 @@ public class IOCore {
         String cmdline = new File(BEnvironment.getProcDir(appPid), "cmdline").getAbsolutePath();
         rule.put(proc + "cmdline", cmdline);
         rule.put(selfProc + "cmdline", cmdline);
+
+        // Device info answer surface: /proc/self/status Uid/Gid lines must
+        // agree with the space uid the Java layer reports. Serve a refreshed
+        // snapshot with those lines rewritten; other lines pass through.
+        File statusFile = new File(BEnvironment.getProcDir(appPid), "status");
+        if (writeProcStatus(statusFile)) {
+            rule.put(proc + "status", statusFile.getAbsolutePath());
+            rule.put(selfProc + "status", statusFile.getAbsolutePath());
+            startProcStatusRefresh(statusFile);
+            Slog.d(TAG, "proc status view ready: buid=" + BActivityThread.getBUid()
+                    + " hostUid=" + BlackBoxCore.getHostUid());
+        } else {
+            Slog.w(TAG, "proc status view unavailable, leaving host file visible");
+        }
+    }
+
+    private static volatile boolean sProcStatusRefreshStarted = false;
+
+    private void startProcStatusRefresh(File statusFile) {
+        if (sProcStatusRefreshStarted) return;
+        sProcStatusRefreshStarted = true;
+        Thread t = new Thread(() -> {
+            while (true) {
+                try {
+                    Thread.sleep(2000);
+                    writeProcStatus(statusFile);
+                } catch (InterruptedException e) {
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+        }, "proc-status-refresh");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private boolean writeProcStatus(File statusFile) {
+        int buid = BActivityThread.getBUid();
+        int hostUid = BlackBoxCore.getHostUid();
+        StringBuilder sb = new StringBuilder();
+        // thread-self is not covered by the redirect rules, so refresh reads
+        // the live host file even after redirection is enabled.
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(
+                new FileInputStream("/proc/thread-self/status"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.startsWith("Uid:") || line.startsWith("Gid:")) {
+                    String label = line.substring(0, 4);
+                    sb.append(label).append('\t').append(buid).append('\t').append(buid)
+                            .append('\t').append(buid).append('\t').append(buid).append('\n');
+                } else if (line.startsWith("Groups:")) {
+                    sb.append(line.replaceAll("\\b" + hostUid + "\\b", String.valueOf(buid))).append('\n');
+                } else {
+                    sb.append(line).append('\n');
+                }
+            }
+        } catch (Exception e) {
+            return false;
+        }
+        File tmp = new File(statusFile.getParentFile(), "status.tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return false;
+        }
+        return tmp.renameTo(statusFile);
     }
 }

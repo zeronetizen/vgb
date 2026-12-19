@@ -202,7 +202,17 @@ public class ILocationManagerProxy extends BinderInvocationStub {
 
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return Arrays.asList(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER);
+            // Device info answer surface: report the provider set the
+            // location service can actually serve. With profile location
+            // off that is the host set; with it on, the profile set below.
+            if (BLocationManager.isFakeLocationEnable()) {
+                Log.d(TAG, "location providers: profile set");
+                return Arrays.asList(LocationManager.GPS_PROVIDER,
+                        LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER);
+            }
+            Object providers = method.invoke(who, args);
+            Log.d(TAG, "location providers: host set " + providers);
+            return providers;
         }
     }
 
@@ -212,7 +222,12 @@ public class ILocationManagerProxy extends BinderInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             String provider = (String) args[0];
-            return Objects.equals(provider, LocationManager.GPS_PROVIDER);
+            if (BLocationManager.isFakeLocationEnable()) {
+                return Objects.equals(provider, LocationManager.GPS_PROVIDER)
+                        || Objects.equals(provider, LocationManager.NETWORK_PROVIDER)
+                        || Objects.equals(provider, LocationManager.PASSIVE_PROVIDER);
+            }
+            return method.invoke(who, args);
         }
     }
 

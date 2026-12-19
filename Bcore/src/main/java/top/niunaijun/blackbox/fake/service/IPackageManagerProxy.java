@@ -381,8 +381,33 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     public static class GetInstallerPackageName extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            
-            return "com.android.vending";
+            // Install source answer: apps enter the space by local install,
+            // so the installer is unknown (null), same shape as a sideload.
+            // A store installer is only reported when a profile sets it.
+            Slog.d(TAG, "installer query: " + (args != null && args.length > 0 ? args[0] : null)
+                    + " -> null (local install)");
+            return null;
+        }
+    }
+
+    @ProxyMethod("getInstallSourceInfo")
+    public static class GetInstallSourceInfo extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            // Same install source answer as getInstallerPackageName:
+            // initiating/originating/installing packages all unknown.
+            try {
+                Class<?> cls = Class.forName("android.content.pm.InstallSourceInfo");
+                java.lang.reflect.Constructor<?> ctor = cls.getDeclaredConstructor(
+                        String.class, String.class, String.class, String.class);
+                ctor.setAccessible(true);
+                Object info = ctor.newInstance(null, null, null, null);
+                Slog.d(TAG, "install source query -> all unknown (local install)");
+                return info;
+            } catch (Throwable t) {
+                Slog.w(TAG, "install source answer unavailable: " + t);
+                return null;
+            }
         }
     }
 
