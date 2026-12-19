@@ -107,6 +107,10 @@ void addIORule(JNIEnv *env, jclass clazz, jstring target_path,
                 env->GetStringUTFChars(relocate_path, JNI_FALSE));
 }
 
+void addIOBlackRule(JNIEnv *env, jclass clazz, jstring path) {
+    IO::addBlackRule(env->GetStringUTFChars(path, JNI_FALSE));
+}
+
 void enableIO(JNIEnv *env, jclass clazz) {
     ALOGD("set enableIO");
     IO::init(env);
@@ -136,6 +140,7 @@ static JNINativeMethod gMethods[] = {
         {"disableResourceLoading", "()Z",                         (void *) disableResourceLoading},
         {"hideXposed", "()V",                                     (void *) hideXposed},
         {"addIORule",  "(Ljava/lang/String;Ljava/lang/String;)V", (void *) addIORule},
+        {"addIOBlackRule", "(Ljava/lang/String;)V",               (void *) addIOBlackRule},
         {"enableIO",   "()V",                                     (void *) enableIO},
         {"init",       "(I)V",                                    (void *) init},
 };

@@ -68,6 +68,7 @@ public class IOCore {
         if (TextUtils.isEmpty(path))
             return;
         sBlackTree.add(path);
+        NativeCore.addIOBlackRule(path);
     }
 
     public String redirectPath(String path) {

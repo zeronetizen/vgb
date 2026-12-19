@@ -32,6 +32,8 @@ public class NativeCore {
 
     public static native void addIORule(String targetPath, String relocatePath);
 
+    public static native void addIOBlackRule(String path);
+
     public static native void hideXposed();
 
     public static native boolean disableHiddenApi();

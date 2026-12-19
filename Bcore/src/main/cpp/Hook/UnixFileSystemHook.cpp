@@ -7,6 +7,7 @@
 #import "JniHook/JniHook.h"
 #include "BaseHook.h"
 #include <cstdlib>
+#include <cstring>
 
 
 HOOK_JNI(jstring, canonicalize0, JNIEnv *env, jobject obj, jstring path) {
@@ -109,6 +110,219 @@ HOOK_JNI(jlong, nativeOpen, JNIEnv *env, jclass clazz, jstring path, jint flags,
     jstring redirect = IO::redirectPath(env, path);
     return orig_nativeOpen(env, clazz, redirect, flags, label, enableTrace, enableProfile,
                            lookasideSlotSize, lookasideSlotCount);
+}
+
+
+// java.nio.file reaches the filesystem through
+// sun.nio.fs.UnixNativeDispatcher, whose native entry points take a
+// raw pointer to the path bytes. That path never passes the
+// java.io or libcore Os answers above, so a logical guest path
+// would be opened literally. Rewrite the pointer argument to the
+// real space path for every path-taking entry point, and map
+// realpath/readlink answers back to the logical shape.
+namespace {
+
+struct NioPath {
+    const char *original;
+    const char *redirected;
+
+    explicit NioPath(jlong path)
+            : original(reinterpret_cast<const char *>(path)),
+              redirected(original == nullptr
+                                 ? nullptr
+                                 : IO::redirectPath(original)) {
+    }
+
+    ~NioPath() {
+        if (redirected != original) {
+            free(const_cast<char *>(redirected));
+        }
+    }
+
+    NioPath(const NioPath &) = delete;
+    NioPath &operator=(const NioPath &) = delete;
+
+    jlong get() const {
+        return reinterpret_cast<jlong>(redirected);
+    }
+};
+
+jbyteArray unredirectBytes(JNIEnv *env, jbyteArray bytes) {
+    if (bytes == nullptr) {
+        return bytes;
+    }
+    jsize length = env->GetArrayLength(bytes);
+    char *copy = (char *) malloc(length + 1);
+    env->GetByteArrayRegion(bytes, 0, length,
+                            reinterpret_cast<jbyte *>(copy));
+    copy[length] = '\0';
+    const char *logical = IO::unredirectPath(copy);
+    jbyteArray result = bytes;
+    if (logical != copy) {
+        jsize logicalLength = (jsize) strlen(logical);
+        result = env->NewByteArray(logicalLength);
+        if (result != nullptr) {
+            env->SetByteArrayRegion(
+                    result, 0, logicalLength,
+                    reinterpret_cast<const jbyte *>(logical));
+        }
+        free(const_cast<char *>(logical));
+    }
+    free(copy);
+    return result;
+}
+
+}  // namespace
+
+HOOK_JNI(void, nio_access0, JNIEnv *env, jclass clazz, jlong path, jint mode) {
+    NioPath redirect(path);
+    orig_nio_access0(env, clazz, redirect.get(), mode);
+}
+
+HOOK_JNI(void, nio_chmod0, JNIEnv *env, jclass clazz, jlong path, jint mode) {
+    NioPath redirect(path);
+    orig_nio_chmod0(env, clazz, redirect.get(), mode);
+}
+
+HOOK_JNI(void, nio_chown0, JNIEnv *env, jclass clazz, jlong path, jint uid,
+         jint gid) {
+    NioPath redirect(path);
+    orig_nio_chown0(env, clazz, redirect.get(), uid, gid);
+}
+
+HOOK_JNI(void, nio_lchown0, JNIEnv *env, jclass clazz, jlong path, jint uid,
+         jint gid) {
+    NioPath redirect(path);
+    orig_nio_lchown0(env, clazz, redirect.get(), uid, gid);
+}
+
+HOOK_JNI(jlong, nio_fopen0, JNIEnv *env, jclass clazz, jlong path,
+         jlong mode) {
+    NioPath redirect(path);
+    return orig_nio_fopen0(env, clazz, redirect.get(), mode);
+}
+
+HOOK_JNI(void, nio_fstatat0, JNIEnv *env, jclass clazz, jint dirfd, jlong path,
+         jint flags, jobject attrs) {
+    NioPath redirect(path);
+    orig_nio_fstatat0(env, clazz, dirfd, redirect.get(), flags, attrs);
+}
+
+HOOK_JNI(void, nio_link0, JNIEnv *env, jclass clazz, jlong existing,
+         jlong link) {
+    NioPath redirectExisting(existing);
+    NioPath redirectLink(link);
+    orig_nio_link0(env, clazz, redirectExisting.get(), redirectLink.get());
+}
+
+HOOK_JNI(void, nio_lstat0, JNIEnv *env, jclass clazz, jlong path,
+         jobject attrs) {
+    NioPath redirect(path);
+    orig_nio_lstat0(env, clazz, redirect.get(), attrs);
+}
+
+HOOK_JNI(void, nio_stat0, JNIEnv *env, jclass clazz, jlong path,
+         jobject attrs) {
+    NioPath redirect(path);
+    orig_nio_stat0(env, clazz, redirect.get(), attrs);
+}
+
+HOOK_JNI(void, nio_statvfs0, JNIEnv *env, jclass clazz, jlong path,
+         jobject attrs) {
+    NioPath redirect(path);
+    orig_nio_statvfs0(env, clazz, redirect.get(), attrs);
+}
+
+HOOK_JNI(void, nio_mkdir0, JNIEnv *env, jclass clazz, jlong path, jint mode) {
+    NioPath redirect(path);
+    orig_nio_mkdir0(env, clazz, redirect.get(), mode);
+}
+
+HOOK_JNI(void, nio_mknod0, JNIEnv *env, jclass clazz, jlong path, jint mode,
+         jlong dev) {
+    NioPath redirect(path);
+    orig_nio_mknod0(env, clazz, redirect.get(), mode, dev);
+}
+
+HOOK_JNI(jint, nio_open0, JNIEnv *env, jclass clazz, jlong path, jint flags,
+         jint mode) {
+    NioPath redirect(path);
+    return orig_nio_open0(env, clazz, redirect.get(), flags, mode);
+}
+
+HOOK_JNI(jint, nio_openat0, JNIEnv *env, jclass clazz, jint dirfd, jlong path,
+         jint flags, jint mode) {
+    NioPath redirect(path);
+    return orig_nio_openat0(env, clazz, dirfd, redirect.get(), flags, mode);
+}
+
+HOOK_JNI(jlong, nio_opendir0, JNIEnv *env, jclass clazz, jlong path) {
+    NioPath redirect(path);
+    return orig_nio_opendir0(env, clazz, redirect.get());
+}
+
+HOOK_JNI(jlong, nio_pathconf0, JNIEnv *env, jclass clazz, jlong path,
+         jint name) {
+    NioPath redirect(path);
+    return orig_nio_pathconf0(env, clazz, redirect.get(), name);
+}
+
+HOOK_JNI(jbyteArray, nio_readlink0, JNIEnv *env, jclass clazz, jlong path) {
+    NioPath redirect(path);
+    return unredirectBytes(env, orig_nio_readlink0(env, clazz,
+                                                   redirect.get()));
+}
+
+HOOK_JNI(jbyteArray, nio_realpath0, JNIEnv *env, jclass clazz, jlong path) {
+    NioPath redirect(path);
+    return unredirectBytes(env, orig_nio_realpath0(env, clazz,
+                                                   redirect.get()));
+}
+
+HOOK_JNI(void, nio_rename0, JNIEnv *env, jclass clazz, jlong from, jlong to) {
+    NioPath redirectFrom(from);
+    NioPath redirectTo(to);
+    orig_nio_rename0(env, clazz, redirectFrom.get(), redirectTo.get());
+}
+
+HOOK_JNI(void, nio_renameat0, JNIEnv *env, jclass clazz, jint fromDirfd,
+         jlong from, jint toDirfd, jlong to) {
+    NioPath redirectFrom(from);
+    NioPath redirectTo(to);
+    orig_nio_renameat0(env, clazz, fromDirfd, redirectFrom.get(), toDirfd,
+                       redirectTo.get());
+}
+
+HOOK_JNI(void, nio_rmdir0, JNIEnv *env, jclass clazz, jlong path) {
+    NioPath redirect(path);
+    orig_nio_rmdir0(env, clazz, redirect.get());
+}
+
+HOOK_JNI(void, nio_symlink0, JNIEnv *env, jclass clazz, jlong target,
+         jlong link) {
+    // An absolute logical target is stored in its real shape so the
+    // kernel resolves it inside the space; readlink answers map it
+    // back to the logical shape above.
+    NioPath redirectTarget(target);
+    NioPath redirectLink(link);
+    orig_nio_symlink0(env, clazz, redirectTarget.get(), redirectLink.get());
+}
+
+HOOK_JNI(void, nio_unlink0, JNIEnv *env, jclass clazz, jlong path) {
+    NioPath redirect(path);
+    orig_nio_unlink0(env, clazz, redirect.get());
+}
+
+HOOK_JNI(void, nio_unlinkat0, JNIEnv *env, jclass clazz, jint dirfd,
+         jlong path, jint flags) {
+    NioPath redirect(path);
+    orig_nio_unlinkat0(env, clazz, dirfd, redirect.get(), flags);
+}
+
+HOOK_JNI(void, nio_utimes0, JNIEnv *env, jclass clazz, jlong path,
+         jlong atime, jlong mtime) {
+    NioPath redirect(path);
+    orig_nio_utimes0(env, clazz, redirect.get(), atime, mtime);
 }
 
 void UnixFileSystemHook::init(JNIEnv *env) {
@@ -222,5 +436,83 @@ void UnixFileSystemHook::init(JNIEnv *env) {
                             (void *) new_getSpace0, (void **) (&orig_getSpace0), false);
     } catch (...) {
         ALOGD("UnixFileSystemHook: Failed to hook getSpace0, continuing without it");
+    }
+
+    {
+        struct NioHook {
+            const char *name;
+            const char *sign;
+            void *newFun;
+            void **origFun;
+        };
+        const char *nioClass = "sun/nio/fs/UnixNativeDispatcher";
+        NioHook nioHooks[] = {
+                {"access0", "(JI)V", (void *) new_nio_access0,
+                 (void **) &orig_nio_access0},
+                {"chmod0", "(JI)V", (void *) new_nio_chmod0,
+                 (void **) &orig_nio_chmod0},
+                {"chown0", "(JII)V", (void *) new_nio_chown0,
+                 (void **) &orig_nio_chown0},
+                {"lchown0", "(JII)V", (void *) new_nio_lchown0,
+                 (void **) &orig_nio_lchown0},
+                {"fopen0", "(JJ)J", (void *) new_nio_fopen0,
+                 (void **) &orig_nio_fopen0},
+                {"fstatat0",
+                 "(IJILsun/nio/fs/UnixFileAttributes;)V",
+                 (void *) new_nio_fstatat0,
+                 (void **) &orig_nio_fstatat0},
+                {"link0", "(JJ)V", (void *) new_nio_link0,
+                 (void **) &orig_nio_link0},
+                {"lstat0", "(JLsun/nio/fs/UnixFileAttributes;)V",
+                 (void *) new_nio_lstat0, (void **) &orig_nio_lstat0},
+                {"stat0", "(JLsun/nio/fs/UnixFileAttributes;)V",
+                 (void *) new_nio_stat0, (void **) &orig_nio_stat0},
+                {"statvfs0", "(JLsun/nio/fs/UnixFileStoreAttributes;)V",
+                 (void *) new_nio_statvfs0,
+                 (void **) &orig_nio_statvfs0},
+                {"mkdir0", "(JI)V", (void *) new_nio_mkdir0,
+                 (void **) &orig_nio_mkdir0},
+                {"mknod0", "(JIJ)V", (void *) new_nio_mknod0,
+                 (void **) &orig_nio_mknod0},
+                {"open0", "(JII)I", (void *) new_nio_open0,
+                 (void **) &orig_nio_open0},
+                {"openat0", "(IJII)I", (void *) new_nio_openat0,
+                 (void **) &orig_nio_openat0},
+                {"opendir0", "(J)J", (void *) new_nio_opendir0,
+                 (void **) &orig_nio_opendir0},
+                {"pathconf0", "(JI)J", (void *) new_nio_pathconf0,
+                 (void **) &orig_nio_pathconf0},
+                {"readlink0", "(J)[B", (void *) new_nio_readlink0,
+                 (void **) &orig_nio_readlink0},
+                {"realpath0", "(J)[B", (void *) new_nio_realpath0,
+                 (void **) &orig_nio_realpath0},
+                {"rename0", "(JJ)V", (void *) new_nio_rename0,
+                 (void **) &orig_nio_rename0},
+                {"renameat0", "(IJIJ)V", (void *) new_nio_renameat0,
+                 (void **) &orig_nio_renameat0},
+                {"rmdir0", "(J)V", (void *) new_nio_rmdir0,
+                 (void **) &orig_nio_rmdir0},
+                {"symlink0", "(JJ)V", (void *) new_nio_symlink0,
+                 (void **) &orig_nio_symlink0},
+                {"unlink0", "(J)V", (void *) new_nio_unlink0,
+                 (void **) &orig_nio_unlink0},
+                {"unlinkat0", "(IJI)V", (void *) new_nio_unlinkat0,
+                 (void **) &orig_nio_unlinkat0},
+                {"utimes0", "(JJJ)V", (void *) new_nio_utimes0,
+                 (void **) &orig_nio_utimes0},
+        };
+        int ready = 0;
+        for (auto &hook : nioHooks) {
+            try {
+                JniHook::HookJniFun(env, nioClass, hook.name, hook.sign,
+                                    hook.newFun, hook.origFun, true);
+            } catch (...) {
+            }
+            if (*hook.origFun != nullptr) {
+                ready++;
+            }
+        }
+        ALOGD("UnixFileSystemHook: nio path answers ready %d/%d", ready,
+              (int) (sizeof(nioHooks) / sizeof(nioHooks[0])));
     }
 }

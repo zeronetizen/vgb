@@ -24,6 +24,9 @@ public:
 
     static void addRule(const char *targetPath, const char *relocatePath);
 
+    // Paths under a black rule keep their literal shape (no redirect).
+    static void addBlackRule(const char *path);
+
     static jstring redirectPath(JNIEnv *env, jstring path);
 
     static jobject redirectPath(JNIEnv *env, jobject path);
