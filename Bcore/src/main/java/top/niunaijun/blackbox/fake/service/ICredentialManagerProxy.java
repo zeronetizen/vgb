@@ -129,11 +129,23 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
                 Object[] array = (Object[]) cache;
                 Class<?> registry = Class.forName(
                         "android.app.SystemServiceRegistry");
-                Method indexMethod = registry.getDeclaredMethod(
-                        "getSystemServiceIndex", String.class);
-                indexMethod.setAccessible(true);
-                int index = (Integer) indexMethod.invoke(null,
-                        Context.CREDENTIAL_SERVICE);
+                Field fetchersField = registry.getDeclaredField(
+                        "SYSTEM_FETCHERS");
+                fetchersField.setAccessible(true);
+                Map<?, ?> fetchers = (Map<?, ?>) fetchersField.get(null);
+                Object fetcher = fetchers.get(Context.CREDENTIAL_SERVICE);
+                Field indexField = null;
+                Class<?> fetcherType = fetcher.getClass();
+                while (fetcherType != null && indexField == null) {
+                    try {
+                        indexField = fetcherType.getDeclaredField(
+                                "mCacheIndex");
+                    } catch (NoSuchFieldException e) {
+                        fetcherType = fetcherType.getSuperclass();
+                    }
+                }
+                indexField.setAccessible(true);
+                int index = indexField.getInt(fetcher);
                 previous = array[index];
                 array[index] = manager;
                 Slog.d(TAG, "credential manager cache index=" + index);
