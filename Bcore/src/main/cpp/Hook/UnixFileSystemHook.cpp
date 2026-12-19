@@ -82,8 +82,25 @@ HOOK_JNI(jboolean, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
     return orig_getSpace0(env, obj, redirect, t);
 }
 
+// Database files are opened below the Java layer with the path string
+// the guest supplied; rewrite that one entry point to the real path.
+HOOK_JNI(jlong, nativeOpen, JNIEnv *env, jclass clazz, jstring path, jint flags,
+         jstring label, jboolean enableTrace, jboolean enableProfile) {
+    jstring redirect = IO::redirectPath(env, path);
+    return orig_nativeOpen(env, clazz, redirect, flags, label, enableTrace, enableProfile);
+}
+
 void UnixFileSystemHook::init(JNIEnv *env) {
     const char *className = "java/io/UnixFileSystem";
+
+    try {
+        JniHook::HookJniFun(env, "android/database/sqlite/SQLiteConnection", "nativeOpen",
+                            "(Ljava/lang/String;ILjava/lang/String;ZZ)J",
+                            (void *) new_nativeOpen, (void **) (&orig_nativeOpen), true);
+        ALOGD("UnixFileSystemHook: database open path answer ready");
+    } catch (...) {
+        ALOGD("UnixFileSystemHook: Failed to hook database open, continuing without it");
+    }
     
     
     try {
