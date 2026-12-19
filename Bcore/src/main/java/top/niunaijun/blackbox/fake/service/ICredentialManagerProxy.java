@@ -228,7 +228,9 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
         // Request and option objects expose their bundle through a
         // getter; try the known shapes without naming hidden types.
         for (String getter : new String[]{"getCredentialData",
-                "getCredentialOptions", "getData"}) {
+                "getCredentialOptions", "getData",
+                "getCredentialRetrievalData", "getRequestData",
+                "getCandidateQueryData"}) {
             try {
                 Method m = node.getClass().getMethod(getter);
                 String found = findRequestJson(m.invoke(node), depth + 1);
