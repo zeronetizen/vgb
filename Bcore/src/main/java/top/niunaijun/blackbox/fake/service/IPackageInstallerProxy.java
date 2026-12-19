@@ -357,7 +357,8 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                         } else if (type == String.class) {
                             m.invoke(bridge, target.getAbsolutePath());
                             targetSet = true;
-                        } else if (type == java.io.FileDescriptor.class) {
+                        } else if (type == java.io.FileDescriptor.class
+                                || type == ParcelFileDescriptor.class) {
                             ParcelFileDescriptor raw = ParcelFileDescriptor.open(target,
                                     ParcelFileDescriptor.MODE_CREATE
                                             | ParcelFileDescriptor.MODE_READ_WRITE);
@@ -365,7 +366,8 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                                 Os.lseek(raw.getFileDescriptor(), offset,
                                         OsConstants.SEEK_SET);
                             }
-                            m.invoke(bridge, raw.getFileDescriptor());
+                            m.invoke(bridge, type == ParcelFileDescriptor.class
+                                    ? raw : raw.getFileDescriptor());
                             targetSet = true;
                         }
                     } catch (Throwable ignored) {
