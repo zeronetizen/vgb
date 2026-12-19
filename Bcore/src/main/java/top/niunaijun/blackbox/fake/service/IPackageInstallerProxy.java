@@ -381,10 +381,12 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                 }
             }
             try {
-                Method start = bridgeClass.getDeclaredMethod("start");
+                Method start = bridgeClass.getMethod("start");
                 start.setAccessible(true);
                 start.invoke(bridge);
-            } catch (Throwable ignored) {
+                Slog.d(TAG, "openWrite bridge thread started");
+            } catch (Throwable t) {
+                Slog.w(TAG, "openWrite bridge start failed: " + t);
             }
             Object socket = null;
             for (Method m : bridgeClass.getDeclaredMethods()) {
