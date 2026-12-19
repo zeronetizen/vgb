@@ -158,6 +158,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                         || auth.equals("telephony")
                         || auth.equals("com.huawei.android.launcher.settings")
                         || auth.equals("com.hihonor.android.launcher.settings")) {
+                    // Host system providers exist only for the host
+                    // user; a space user id would resolve to nothing.
+                    args[getUserIndex()] = BlackBoxCore.getHostUserId();
                     content = method.invoke(who, args);
                     ContentProviderDelegate.update(content, (String) auth);
                     return content;
@@ -170,6 +173,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     if (providerInfo == null) {
                         Slog.d(TAG, "getContentProvider space miss, host fallback auth="
                                 + auth);
+                        args[getUserIndex()] = BlackBoxCore.getHostUserId();
                         content = method.invoke(who, args);
                         ContentProviderDelegate.update(content, (String) auth);
                         return content;
