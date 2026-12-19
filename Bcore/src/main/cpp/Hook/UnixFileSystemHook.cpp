@@ -112,6 +112,14 @@ HOOK_JNI(jlong, nativeOpen, JNIEnv *env, jclass clazz, jstring path, jint flags,
                            lookasideSlotSize, lookasideSlotCount);
 }
 
+// ZipFile opens its archive in native code, bypassing the file system
+// hooks above; redirect the archive path the same way.
+HOOK_JNI(jlong, zipOpen, JNIEnv *env, jclass clazz, jstring name, jint mode,
+         jlong lastModified, jboolean usemmap) {
+    jstring redirect = IO::redirectPath(env, name);
+    return orig_zipOpen(env, clazz, redirect, mode, lastModified, usemmap);
+}
+
 
 // java.nio.file reaches the filesystem through
 // sun.nio.fs.UnixNativeDispatcher, whose native entry points take a
@@ -336,6 +344,16 @@ void UnixFileSystemHook::init(JNIEnv *env) {
               orig_nativeOpen != nullptr ? "ready" : "unavailable");
     } catch (...) {
         ALOGD("UnixFileSystemHook: Failed to hook database open, continuing without it");
+    }
+
+    try {
+        JniHook::HookJniFun(env, "java/util/zip/ZipFile", "open",
+                            "(Ljava/lang/String;IJZ)J",
+                            (void *) new_zipOpen, (void **) (&orig_zipOpen), true);
+        ALOGD("UnixFileSystemHook: zip open path answer %s",
+              orig_zipOpen != nullptr ? "ready" : "unavailable");
+    } catch (...) {
+        ALOGD("UnixFileSystemHook: Failed to hook zip open, continuing without it");
     }
 
     try {
