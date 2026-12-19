@@ -409,7 +409,7 @@ public class PackageManagerCompat {
         ai.processName = BPackageManagerService.fixProcessName(p.packageName, ai.packageName);
         ai.publicSourceDir = sourceDir;
         ai.sourceDir = sourceDir;
-        ai.uid = p.mExtras.appId;
+        ai.uid = top.niunaijun.blackbox.core.system.user.BUserHandle.getUid(userId, p.mExtras.appId);
         fillSplitFields(ai, p.packageName);
 
 

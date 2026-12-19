@@ -19,6 +19,9 @@ public class CreateUserExecutor implements Executor {
         FileUtils.mkdirs(BEnvironment.getDataFilesDir(packageName, userId));
         FileUtils.mkdirs(BEnvironment.getDataDatabasesDir(packageName, userId));
         FileUtils.mkdirs(BEnvironment.getDeDataDir(packageName, userId));
+        FileUtils.mkdirs(BEnvironment.getExternalDataFilesDir(packageName, userId));
+        FileUtils.mkdirs(BEnvironment.getExternalDataCacheDir(packageName, userId));
+        FileUtils.mkdirs(BEnvironment.getExternalObbDir(packageName, userId));
 
 
 

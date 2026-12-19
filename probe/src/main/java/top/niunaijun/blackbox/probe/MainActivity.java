@@ -462,13 +462,17 @@ public class MainActivity extends Activity {
             java.io.File marker = new java.io.File(getFilesDir(), "space-marker.txt");
             String existing = "none";
             if (marker.isFile()) {
-                existing = new String(java.nio.file.Files.readAllBytes(
-                        marker.toPath()), "UTF-8").trim();
+                byte[] buf = new byte[(int) marker.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(marker)) {
+                    int n = in.read(buf);
+                    existing = new String(buf, 0, Math.max(n, 0), "UTF-8").trim();
+                }
             }
             r.put("existing", existing);
             String value = getApplicationInfo().dataDir;
-            java.nio.file.Files.write(marker.toPath(),
-                    value.getBytes("UTF-8"));
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(marker)) {
+                out.write(value.getBytes("UTF-8"));
+            }
             r.put("written", value);
             return r;
         });
