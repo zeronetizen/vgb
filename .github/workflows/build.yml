@@ -32,7 +32,8 @@ jobs:
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleDebug :probe:assembleDebug --stacktrace
+          set -o pipefail
+          ./gradlew :app:assembleDebug :probe:assembleDebug --stacktrace 2>&1 | tee build.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -53,3 +54,14 @@ jobs:
           gh release create ci-latest app-debug.apk probe-debug.apk \
             --title "CI latest ($GITHUB_SHA)" \
             --notes "Automated debug build from $GITHUB_SHA"
+
+      - name: Publish failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tail -n 300 build.log > build-tail.log || echo "no build log" > build-tail.log
+          gh release delete ci-failed --yes --cleanup-tag || true
+          gh release create ci-failed build-tail.log \
+            --title "CI failed ($GITHUB_SHA)" \
+            --notes "Build failure log tail from $GITHUB_SHA"
