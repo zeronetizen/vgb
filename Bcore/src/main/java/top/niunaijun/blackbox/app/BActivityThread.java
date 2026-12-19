@@ -1021,6 +1021,31 @@ public class BActivityThread extends IBActivityThread.Stub {
             }
             ApplicationInfo ai = BRLoadedApk.get(loadedApk)
                     .mApplicationInfo();
+            if (ai != null && ai.packageName != null
+                    && ai.packageName.equals(BlackBoxCore.getHostPkg())) {
+                // A guest context can carry the host LoadedApk copy;
+                // its directory answers would then be the host's.
+                // Point it at the bound guest LoadedApk instead.
+                BActivityThread thread = currentActivityThread();
+                if (thread.mBoundApplication == null
+                        || thread.mBoundApplication.info == null
+                        || thread.mBoundApplication.appInfo == null
+                        || BlackBoxCore.getHostPkg().equals(
+                                thread.mBoundApplication.appInfo.packageName)
+                        || BlackBoxCore.getHostPkg().equals(
+                                context.getPackageName())) {
+                    return;
+                }
+                java.lang.reflect.Field packageInfoField =
+                        base.getClass().getDeclaredField("mPackageInfo");
+                packageInfoField.setAccessible(true);
+                packageInfoField.set(base, thread.mBoundApplication.info);
+                loadedApk = thread.mBoundApplication.info;
+                ai = BRLoadedApk.get(loadedApk).mApplicationInfo();
+                Slog.d(TAG, "directory answers at " + where
+                        + " host LoadedApk copy replaced with guest copy pkg="
+                        + (ai == null ? "null" : ai.packageName));
+            }
             if (ai == null || ai.packageName == null
                     || ai.packageName.equals(BlackBoxCore.getHostPkg())) {
                 return;
@@ -1038,11 +1063,32 @@ public class BActivityThread extends IBActivityThread.Stub {
                         ._set_mDeviceProtectedDataDirFile(
                                 new File(ai.deviceProtectedDataDir));
             }
+            // ContextImpl caches directory Files on first use; a
+            // cache filled before this flip (host or real path)
+            // would keep answering the old directory afterwards.
+            int cleared = 0;
+            for (String fieldName : new String[]{"mCacheDir",
+                    "mCodeCacheDir", "mFilesDir", "mNoBackupFilesDir",
+                    "mDataDir"}) {
+                try {
+                    java.lang.reflect.Field field =
+                            base.getClass().getDeclaredField(fieldName);
+                    field.setAccessible(true);
+                    if (!field.getType().isPrimitive()
+                            && field.get(base) != null) {
+                        field.set(base, null);
+                        cleared++;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
             ICredentialManagerProxy.installInto(context);
             Slog.d(TAG, "directory answers at " + where + " pkg="
                     + ai.packageName + " loadedApk="
                     + System.identityHashCode(loadedApk)
-                    + " dataDir " + before + " -> " + ai.dataDir);
+                    + " dataDir " + before + " -> " + ai.dataDir
+                    + " clearedCachedDirs=" + cleared
+                    + " cacheDir=" + base.getCacheDir());
         } catch (Throwable t) {
             Slog.w(TAG, "directory answer flip at " + where
                     + " failed: " + t);

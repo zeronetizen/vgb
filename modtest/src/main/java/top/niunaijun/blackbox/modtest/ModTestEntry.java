@@ -95,15 +95,46 @@ public class ModTestEntry implements ModuleEntry {
                     Object diskLazy = field(params.thisObject, "diskCache");
                     Object disk = diskLazy == null ? null
                             : call(diskLazy, "getValue");
+                    Object mirrors = req == null ? null
+                            : call(req, "getMirrors");
                     Log.d(TAG, "dbg downloadFetch#" + n
                             + " indexFile=" + (indexFile == null ? "null"
                                     : call(indexFile, "getName"))
+                            + " sha256=" + (indexFile == null ? "null"
+                                    : call(indexFile, "getSha256"))
+                            + " mirrors=" + (mirrors instanceof java.util.List
+                                    ? ((java.util.List<?>) mirrors).size()
+                                    : describe(mirrors))
+                            + " proxy=" + (req == null ? "null"
+                                    : call(req, "getProxy"))
                             + " diskCachePolicy=" + (options == null ? "null"
                                     : call(options, "getDiskCachePolicy"))
                             + " networkCachePolicy=" + (options == null
                                     ? "null"
                                     : call(options, "getNetworkCachePolicy"))
                             + " diskCache=" + describe(disk));
+                }
+
+                    if (n <= 2) {
+                        try {
+                            Method read = params.thisObject.getClass()
+                                    .getDeclaredMethod("readFromDiskCache");
+                            read.setAccessible(true);
+                            Object snapshot = read.invoke(params.thisObject);
+                            Log.d(TAG, "dbg manualReadFromDiskCache#"
+                                    + n + " result=" + describe(snapshot));
+                            if (snapshot != null) {
+                                call(snapshot, "close");
+                            }
+                        } catch (Throwable t) {
+                            Throwable cause = t.getCause() == null ? t
+                                    : t.getCause();
+                            Log.d(TAG, "dbg manualReadFromDiskCache#"
+                                    + n + " error="
+                                    + cause.getClass().getName() + ":"
+                                    + cause.getMessage());
+                        }
+                    }
                 }
 
                 @Override
@@ -123,6 +154,17 @@ public class ModTestEntry implements ModuleEntry {
                     "android.content.Context");
             context.replace(newLoader, new MethodCallback() {
                 @Override
+                public void before(CallParams params) {
+                    Object ctx = params.args.length > 0 ? params.args[0] : null;
+                    Log.d(TAG, "dbg newImageLoader before ctx="
+                            + describe(ctx)
+                            + " pkg=" + call(ctx, "getPackageName")
+                            + " cacheDir=" + call(ctx, "getCacheDir")
+                            + " filesDir=" + call(ctx, "getFilesDir")
+                            + " dataDir=" + call(ctx, "getDataDir"));
+                }
+
+                @Override
                 public void after(CallParams params) {
                     Object loader = params.getResult();
                     Log.d(TAG, "dbg newImageLoader result="
@@ -131,6 +173,13 @@ public class ModTestEntry implements ModuleEntry {
                                     : call(loader, "getDiskCache"))
                             + " memoryCache=" + describe(loader == null
                                     ? null : call(loader, "getMemoryCache")));
+                    Object disk = loader == null ? null
+                            : call(loader, "getDiskCache");
+                    Log.d(TAG, "dbg diskCacheFields directory="
+                            + field(disk, "directory")
+                            + " fileSystem=" + describe(
+                                    field(disk, "fileSystem"))
+                            + " maxSize=" + field(disk, "maxSize"));
                 }
             });
             Log.d(TAG, "dbg newImageLoader hook installed");

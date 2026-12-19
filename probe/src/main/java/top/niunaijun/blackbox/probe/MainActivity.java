@@ -643,6 +643,15 @@ public class MainActivity extends Activity {
             r.put("singletonSameViaAppContext",
                     coil3.SingletonImageLoader.get(getApplicationContext())
                             == singleton);
+            r.put("activityCacheDir", getCacheDir().getAbsolutePath());
+            r.put("appContextCacheDir",
+                    getApplicationContext().getCacheDir().getAbsolutePath());
+            r.put("appContextFilesDir",
+                    getApplicationContext().getFilesDir().getAbsolutePath());
+            r.put("appContextDataDir",
+                    getApplicationContext().getDataDir().getAbsolutePath());
+            r.put("appContextPackage",
+                    getApplicationContext().getPackageName());
             JSONArray chain = new JSONArray();
             android.content.Context ctx = this;
             while (ctx instanceof android.content.ContextWrapper) {
@@ -681,25 +690,24 @@ public class MainActivity extends Activity {
             // Coil3 load of a real icon URL through the default registry
             // (network fetcher + decoders) with an explicit disk cache
             // under cacheDir/coilprobe, mirroring a typical app setup.
-            java.io.File coilDir = new java.io.File(getCacheDir(), "coilprobe");
-            Object okioPath = null;
-            try {
-                java.lang.reflect.Method m = Class.forName("okio.PathKt")
-                        .getMethod("toOkioPath", java.io.File.class, boolean.class);
-                okioPath = m.invoke(null, coilDir, false);
-            } catch (Throwable t) {
-                r.put("okioPathError", t.getClass().getSimpleName()
-                        + ":" + t.getMessage());
-            }
+            java.io.File coilDir = new java.io.File(
+                    getApplicationContext().getCacheDir(), "coilprobe");
+            r.put("coilDir", coilDir.getAbsolutePath());
             coil3.ImageLoader.Builder builder =
                     new coil3.ImageLoader.Builder(getApplicationContext())
                             .logger(new coil3.util.DebugLogger(
                                     coil3.util.Logger.Level.Debug));
-            if (okioPath != null) {
-                builder.diskCache(new coil3.disk.DiskCache.Builder()
-                        .directory((okio.Path) okioPath)
+            try {
+                coil3.disk.DiskCache.Builder diskBuilder =
+                        new coil3.disk.DiskCache.Builder();
+                coil3.disk.DiskCacheKt.directory(diskBuilder, coilDir);
+                builder.diskCache(diskBuilder
                         .maxSizeBytes(10L * 1024 * 1024)
                         .build());
+                r.put("explicitDiskCache", true);
+            } catch (Throwable t) {
+                r.put("explicitDiskCacheError",
+                        t.getClass().getName() + ":" + t.getMessage());
             }
             coil3.ImageLoader loader = builder.build();
             String url = "https://f-droid.org/repo/org.fdroid.fdroid/en-US/icon.png";
