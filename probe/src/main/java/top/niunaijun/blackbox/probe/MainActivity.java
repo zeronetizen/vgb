@@ -268,7 +268,7 @@ public class MainActivity extends Activity {
             if (FirebaseApp.getApps(this).isEmpty()) {
                 FirebaseOptions options = new FirebaseOptions.Builder()
                         .setApplicationId("1:1234567890:android:probe")
-                        .setApiKey("AIzaSyDUMMYDUMMYDUMMYDUMMYDUMMYDUMMYDU")
+                        .setApiKey("AIzaSyDUMMYDUMMYDUMMYDUMMYDUMMYDUMMYDUM")
                         .setProjectId("probe-placeholder")
                         .setGcmSenderId("1234567890")
                         .build();
