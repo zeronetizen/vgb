@@ -20,6 +20,7 @@ public class ProbeApp extends Application
     }
 
     @Override
+    public coil3.ImageLoader newImageLoader(Context context) {
         factoryCount++;
         Log.d("ProbeResult", "dbg ProbeApp newImageLoader count=" + factoryCount
                 + " ctx=" + context.getClass().getName());
