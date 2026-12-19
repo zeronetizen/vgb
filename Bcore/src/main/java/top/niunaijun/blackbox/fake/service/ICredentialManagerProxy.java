@@ -1,6 +1,8 @@
 package top.niunaijun.blackbox.fake.service;
 
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.os.Build;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -11,7 +13,9 @@ import android.util.Base64;
 import org.json.JSONObject;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Map;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +48,7 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
     public static final String TAG = "CredentialManagerStub";
     private static final ExecutorService WORKER =
             Executors.newSingleThreadExecutor();
+    private static ICredentialManagerProxy instance;
 
     public ICredentialManagerProxy() {
         super(BRServiceManager.get().getService(Context.CREDENTIAL_SERVICE));
@@ -66,9 +71,65 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
 
     @Override
     protected void inject(Object baseInvocation, Object proxyInvocation) {
+        instance = this;
         replaceSystemService(Context.CREDENTIAL_SERVICE);
         Slog.d(TAG, "credential service answer surface live guest="
                 + BlackBoxCore.getAppPackageName());
+    }
+
+    /**
+     * The platform manager object is cached per context and may
+     * already wrap the host service, so place a manager backed
+     * by this answer surface into the guest context cache.
+     */
+    public static void installInto(Context context) {
+        if (Build.VERSION.SDK_INT < 34 || instance == null
+                || context == null) {
+            return;
+        }
+        try {
+            Context base = context;
+            int deep = 0;
+            while (base instanceof ContextWrapper && deep++ < 10) {
+                Context next = ((ContextWrapper) base).getBaseContext();
+                if (next == null || next == base) break;
+                base = next;
+            }
+            Field cacheField = null;
+            Class<?> type = base.getClass();
+            while (type != null && cacheField == null) {
+                try {
+                    cacheField = type.getDeclaredField("mServiceCache");
+                } catch (NoSuchFieldException e) {
+                    type = type.getSuperclass();
+                }
+            }
+            if (cacheField == null) {
+                Slog.w(TAG, "context service cache not found");
+                return;
+            }
+            cacheField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> cache =
+                    (Map<String, Object>) cacheField.get(base);
+            if (cache == null) return;
+            Class<?> managerClass = Class.forName(
+                    "android.credentials.CredentialManager");
+            Class<?> serviceClass = Class.forName(
+                    "android.credentials.ICredentialManager");
+            Constructor<?> ctor = managerClass.getDeclaredConstructor(
+                    Context.class, serviceClass);
+            ctor.setAccessible(true);
+            Object manager = ctor.newInstance(context,
+                    instance.getProxyInvocation());
+            Object previous = cache.put(Context.CREDENTIAL_SERVICE,
+                    manager);
+            Slog.d(TAG, "credential manager answer installed guest="
+                    + BlackBoxCore.getAppPackageName()
+                    + " previous=" + (previous != null));
+        } catch (Throwable t) {
+            Slog.w(TAG, "credential manager answer install failed", t);
+        }
     }
 
     @Override

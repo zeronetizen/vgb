@@ -77,6 +77,7 @@ import top.niunaijun.blackbox.fake.delegate.ContentProviderDelegate;
 
 import top.niunaijun.blackbox.fake.hook.HookManager;
 import top.niunaijun.blackbox.fake.service.HCallbackProxy;
+import top.niunaijun.blackbox.fake.service.ICredentialManagerProxy;
 import top.niunaijun.blackbox.utils.Reflector;
 import top.niunaijun.blackbox.utils.SafeContextWrapper;
 import top.niunaijun.blackbox.utils.GlobalContextWrapper;
@@ -1037,6 +1038,7 @@ public class BActivityThread extends IBActivityThread.Stub {
                         ._set_mDeviceProtectedDataDirFile(
                                 new File(ai.deviceProtectedDataDir));
             }
+            ICredentialManagerProxy.installInto(context);
             Slog.d(TAG, "directory answers at " + where + " pkg="
                     + ai.packageName + " loadedApk="
                     + System.identityHashCode(loadedApk)
