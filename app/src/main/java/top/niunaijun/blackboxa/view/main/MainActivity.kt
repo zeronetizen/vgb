@@ -104,6 +104,8 @@ class MainActivity : LoadingActivity() {
                     "create_user" -> "ok id=" + core.createUser(user).id
                     "delete_user" -> { core.deleteUser(user); "ok" }
                     "list_users" -> "ok users=" + core.users.map { it.id }
+                    "cable_selftest" -> top.niunaijun.blackbox.core.system
+                        .credential.cable.CableSelfTest.run()
                     "install_pkg" -> {
                         val r = core.installPackageAsUser(pkg, user)
                         "success=" + r.success + " msg=" + r.msg
