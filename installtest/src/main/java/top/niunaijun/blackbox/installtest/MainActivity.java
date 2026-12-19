@@ -47,7 +47,21 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         mText = new TextView(this);
         mText.setTextSize(16);
-        setContentView(mText);
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.Button uninstall = new android.widget.Button(this);
+        uninstall.setText("Uninstall tiny");
+        uninstall.setOnClickListener(v -> new Thread(() -> {
+            try {
+                runUninstall();
+            } catch (Throwable t) {
+                Log.e(TAG, "uninstall failed", t);
+                show("uninstall failed " + t);
+            }
+        }, "installtest-uninstall").start());
+        layout.addView(uninstall);
+        layout.addView(mText);
+        setContentView(layout);
         IntentFilter filter = new IntentFilter(ACTION_RESULT);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
