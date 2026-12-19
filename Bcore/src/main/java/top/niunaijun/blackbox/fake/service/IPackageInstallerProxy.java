@@ -326,18 +326,77 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
             throws Exception {
         try {
             Class<?> bridgeClass = Class.forName("android.os.FileBridge");
-            Object bridge = bridgeClass.getDeclaredConstructor().newInstance();
-            Method setTarget = bridgeClass.getMethod("setTargetFile", File.class);
-            setTarget.invoke(bridge, target);
-            if (offset > 0) {
-                try {
-                    bridgeClass.getMethod("setTargetFileOffset", long.class)
-                            .invoke(bridge, offset);
-                } catch (Throwable ignored) {
+            StringBuilder shape = new StringBuilder();
+            for (java.lang.reflect.Constructor<?> c : bridgeClass.getDeclaredConstructors()) {
+                shape.append(" ctor").append(java.util.Arrays.toString(c.getParameterTypes()));
+            }
+            for (Method m : bridgeClass.getDeclaredMethods()) {
+                shape.append(' ').append(m.getName())
+                        .append(java.util.Arrays.toString(m.getParameterTypes()));
+            }
+            Slog.d(TAG, "openWrite bridge shape:" + shape);
+            Object bridge = null;
+            try {
+                bridge = bridgeClass.getDeclaredConstructor(File.class).newInstance(target);
+            } catch (Throwable ignored) {
+            }
+            if (bridge == null) {
+                bridge = bridgeClass.getDeclaredConstructor().newInstance();
+                boolean targetSet = false;
+                for (Method m : bridgeClass.getDeclaredMethods()) {
+                    if (!m.getName().toLowerCase().contains("target")
+                            || m.getParameterCount() != 1) {
+                        continue;
+                    }
+                    Class<?> type = m.getParameterTypes()[0];
+                    try {
+                        m.setAccessible(true);
+                        if (type == File.class) {
+                            m.invoke(bridge, target);
+                            targetSet = true;
+                        } else if (type == String.class) {
+                            m.invoke(bridge, target.getAbsolutePath());
+                            targetSet = true;
+                        } else if (type == java.io.FileDescriptor.class) {
+                            ParcelFileDescriptor raw = ParcelFileDescriptor.open(target,
+                                    ParcelFileDescriptor.MODE_CREATE
+                                            | ParcelFileDescriptor.MODE_READ_WRITE);
+                            if (offset > 0) {
+                                Os.lseek(raw.getFileDescriptor(), offset,
+                                        OsConstants.SEEK_SET);
+                            }
+                            m.invoke(bridge, raw.getFileDescriptor());
+                            targetSet = true;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    if (targetSet) {
+                        break;
+                    }
+                }
+                if (!targetSet) {
+                    throw new NoSuchMethodException("no target setter on FileBridge");
                 }
             }
-            bridgeClass.getMethod("start").invoke(bridge);
-            Object socket = bridgeClass.getMethod("getClientSocket").invoke(bridge);
+            try {
+                Method start = bridgeClass.getDeclaredMethod("start");
+                start.setAccessible(true);
+                start.invoke(bridge);
+            } catch (Throwable ignored) {
+            }
+            Object socket = null;
+            for (Method m : bridgeClass.getDeclaredMethods()) {
+                if (m.getParameterCount() == 0
+                        && ParcelFileDescriptor.class.isAssignableFrom(m.getReturnType())) {
+                    m.setAccessible(true);
+                    socket = m.invoke(bridge);
+                    Slog.d(TAG, "openWrite bridge client via " + m.getName());
+                    break;
+                }
+            }
+            if (socket == null) {
+                throw new NoSuchMethodException("no client socket getter on FileBridge");
+            }
             Slog.d(TAG, "openWrite bridge ready file=" + target.getName());
             return (ParcelFileDescriptor) socket;
         } catch (Throwable t) {
