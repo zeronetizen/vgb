@@ -627,6 +627,124 @@ public class MainActivity extends Activity {
             Log.d(TAG, "dbg iconGate " + r);
             return r;
         });
+        put(o, "coilGate", () -> {
+            JSONObject r = new JSONObject();
+            r.put("appContextClass",
+                    getApplicationContext().getClass().getName());
+            JSONArray chain = new JSONArray();
+            android.content.Context ctx = this;
+            while (ctx instanceof android.content.ContextWrapper) {
+                chain.put(ctx.getClass().getName());
+                ctx = ((android.content.ContextWrapper) ctx).getBaseContext();
+                if (ctx == null) break;
+            }
+            if (ctx != null) chain.put(ctx.getClass().getName());
+            r.put("baseChain", chain);
+            ClassLoader tccl = Thread.currentThread().getContextClassLoader();
+            r.put("tcclClass", tccl == null ? "null" : tccl.getClass().getName());
+            try {
+                r.put("tcclOwnClassSame", tccl != null
+                        && tccl.loadClass(MainActivity.class.getName())
+                                == MainActivity.class);
+            } catch (Throwable t) {
+                r.put("tcclOwnClassSame", "error:" + t.getClass().getSimpleName());
+            }
+            for (String svc : new String[]{
+                    "META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory",
+                    "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"}) {
+                try {
+                    java.util.Enumeration<java.net.URL> urls =
+                            tccl == null ? null : tccl.getResources(svc);
+                    int n = 0;
+                    while (urls != null && urls.hasMoreElements()) {
+                        urls.nextElement();
+                        n++;
+                    }
+                    r.put("res:" + svc.substring(18), n);
+                } catch (Throwable t) {
+                    r.put("res:" + svc.substring(18),
+                            "error:" + t.getClass().getSimpleName());
+                }
+            }
+            // Coil3 load of a real icon URL through the default registry
+            // (network fetcher + decoders) with an explicit disk cache
+            // under cacheDir/coilprobe, mirroring a typical app setup.
+            java.io.File coilDir = new java.io.File(getCacheDir(), "coilprobe");
+            Object okioPath = null;
+            try {
+                java.lang.reflect.Method m = Class.forName("okio.PathKt")
+                        .getMethod("toOkioPath", java.io.File.class, boolean.class);
+                okioPath = m.invoke(null, coilDir, false);
+            } catch (Throwable t) {
+                r.put("okioPathError", t.getClass().getSimpleName()
+                        + ":" + t.getMessage());
+            }
+            coil3.ImageLoader.Builder builder =
+                    new coil3.ImageLoader.Builder(getApplicationContext())
+                            .logger(new coil3.util.DebugLogger(
+                                    coil3.util.Logger.Level.Debug));
+            if (okioPath != null) {
+                builder.diskCache(new coil3.disk.DiskCache.Builder()
+                        .directory((okio.Path) okioPath)
+                        .maxSizeBytes(10L * 1024 * 1024)
+                        .build());
+            }
+            coil3.ImageLoader loader = builder.build();
+            String url = "https://f-droid.org/repo/org.fdroid.fdroid/en-US/icon.png";
+            for (int round = 0; round < 2; round++) {
+                final String[] outcome = {"timeout"};
+                java.util.concurrent.CountDownLatch latch =
+                        new java.util.concurrent.CountDownLatch(1);
+                coil3.request.ImageRequest request =
+                        new coil3.request.ImageRequest.Builder(
+                                getApplicationContext())
+                                .data(url)
+                                .listener(new coil3.request.ImageRequest.Listener() {
+                                    @Override
+                                    public void onError(
+                                            coil3.request.ImageRequest req,
+                                            coil3.request.ErrorResult result) {
+                                        Throwable t = result.getThrowable();
+                                        StringBuilder sb = new StringBuilder();
+                                        while (t != null) {
+                                            sb.append(t.getClass().getName())
+                                                    .append(":")
+                                                    .append(t.getMessage())
+                                                    .append(" <- ");
+                                            t = t.getCause();
+                                        }
+                                        outcome[0] = "error:" + sb;
+                                        latch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onSuccess(
+                                            coil3.request.ImageRequest req,
+                                            coil3.request.SuccessResult result) {
+                                        outcome[0] = "success source="
+                                                + result.getDataSource()
+                                                + " image="
+                                                + result.getImage()
+                                                        .getClass().getSimpleName();
+                                        latch.countDown();
+                                    }
+                                })
+                                .build();
+                loader.enqueue(request);
+                latch.await(25, java.util.concurrent.TimeUnit.SECONDS);
+                r.put("coilLoad" + round, outcome[0]);
+            }
+            JSONArray files = new JSONArray();
+            java.io.File[] listed = coilDir.listFiles();
+            if (listed != null) {
+                for (java.io.File f : listed) {
+                    files.put(f.getName() + ":" + f.length());
+                }
+            }
+            r.put("coilDirFiles", files);
+            Log.d(TAG, "dbg coilGate " + r);
+            return r;
+        });
         put(o, "spaceMarker", () -> {
             JSONObject r = new JSONObject();
             java.io.File marker = new java.io.File(getFilesDir(), "space-marker.txt");
