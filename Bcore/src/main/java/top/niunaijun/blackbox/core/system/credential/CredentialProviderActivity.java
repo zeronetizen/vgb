@@ -5,15 +5,8 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
-import android.credentials.CreateCredentialException;
-import android.credentials.CreateCredentialResponse;
-import android.credentials.Credential;
-import android.credentials.CredentialManager;
-import android.credentials.GetCredentialException;
-import android.credentials.GetCredentialResponse;
 import android.os.Build;
 import android.os.Bundle;
-import android.service.credentials.PendingIntentHandler;
 import android.util.Base64;
 import android.view.Gravity;
 import android.widget.Button;
@@ -21,6 +14,16 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.RequiresApi;
+import androidx.credentials.CreatePublicKeyCredentialResponse;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.PublicKeyCredential;
+import androidx.credentials.exceptions.CreateCredentialCancellationException;
+import androidx.credentials.exceptions.CreateCredentialCustomException;
+import androidx.credentials.exceptions.CreateCredentialUnknownException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialUnknownException;
+import androidx.credentials.exceptions.NoCredentialException;
+import androidx.credentials.provider.PendingIntentHandler;
 
 import org.json.JSONObject;
 
@@ -126,15 +129,13 @@ public class CredentialProviderActivity extends Activity {
             if (!approved) {
                 if ("create".equals(mMode)) {
                     PendingIntentHandler.setCreateCredentialException(
-                            result, new CreateCredentialException(
-                                    CreateCredentialException
-                                            .TYPE_USER_CANCELED,
+                            result,
+                            new CreateCredentialCancellationException(
                                     "user cancelled"));
                 } else {
                     PendingIntentHandler.setGetCredentialException(
-                            result, new GetCredentialException(
-                                    GetCredentialException
-                                            .TYPE_USER_CANCELED,
+                            result,
+                            new GetCredentialCancellationException(
                                     "user cancelled"));
                 }
             } else if ("create".equals(mMode)) {
@@ -142,12 +143,9 @@ public class CredentialProviderActivity extends Activity {
                 String responseJson = store.createEntry(
                         new JSONObject(mRequestJson), origin(),
                         mCallingPackage, 0);
-                Bundle data = new Bundle();
-                data.putString(
-                        CredentialManager.EXTRA_REGISTRATION_RESPONSE_JSON,
-                        responseJson);
                 PendingIntentHandler.setCreateCredentialResponse(result,
-                        new CreateCredentialResponse(data));
+                        new CreatePublicKeyCredentialResponse(
+                                responseJson));
                 Slog.d(TAG, "create response returned");
             } else {
                 CredentialStore store = new CredentialStore(this);
@@ -155,41 +153,31 @@ public class CredentialProviderActivity extends Activity {
                         new JSONObject(mRequestJson), origin());
                 if (responseJson == null) {
                     PendingIntentHandler.setGetCredentialException(result,
-                            new GetCredentialException(
-                                    GetCredentialException
-                                            .TYPE_NO_CREDENTIAL,
+                            new NoCredentialException(
                                     "no matching entry"));
                 } else {
-                    Bundle data = new Bundle();
-                    data.putString(CredentialManager
-                                    .EXTRA_AUTHENTICATION_RESPONSE_JSON,
-                            responseJson);
                     PendingIntentHandler.setGetCredentialResponse(result,
-                            new GetCredentialResponse(new Credential(
-                                    CredentialManager
-                                            .TYPE_PUBLIC_KEY_CREDENTIAL,
-                                    data)));
+                            new GetCredentialResponse(
+                                    new PublicKeyCredential(
+                                            responseJson)));
                     Slog.d(TAG, "get response returned");
                 }
             }
         } catch (IllegalStateException e) {
             Slog.w(TAG, "already registered", e);
             PendingIntentHandler.setCreateCredentialException(result,
-                    new CreateCredentialException(
-                            CreateCredentialException
-                                    .TYPE_INVALID_STATE,
+                    new CreateCredentialCustomException(
+                            "android.credentials.TYPE_INVALID_STATE",
                             String.valueOf(e.getMessage())));
         } catch (Exception e) {
             Slog.w(TAG, "provider flow failed", e);
             if ("create".equals(mMode)) {
                 PendingIntentHandler.setCreateCredentialException(result,
-                        new CreateCredentialException(
-                                CreateCredentialException.TYPE_UNKNOWN,
+                        new CreateCredentialUnknownException(
                                 e.getClass().getSimpleName()));
             } else {
                 PendingIntentHandler.setGetCredentialException(result,
-                        new GetCredentialException(
-                                GetCredentialException.TYPE_UNKNOWN,
+                        new GetCredentialUnknownException(
                                 e.getClass().getSimpleName()));
             }
         }

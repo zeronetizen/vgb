@@ -2,25 +2,27 @@ package top.niunaijun.blackbox.core.system.credential;
 
 import android.app.PendingIntent;
 import android.content.Intent;
-import android.credentials.CreateCredentialException;
-import android.credentials.GetCredentialException;
 import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
-import android.service.credentials.BeginCreateCredentialRequest;
-import android.service.credentials.BeginCreateCredentialResponse;
-import android.service.credentials.BeginCreatePublicKeyCredentialRequest;
-import android.service.credentials.BeginGetCredentialOption;
-import android.service.credentials.BeginGetCredentialRequest;
-import android.service.credentials.BeginGetCredentialResponse;
-import android.service.credentials.BeginGetPublicKeyCredentialOption;
-import android.service.credentials.ClearCredentialStateRequest;
-import android.service.credentials.CreateEntry;
-import android.service.credentials.CredentialEntry;
-import android.service.credentials.CredentialProviderService;
-import android.service.credentials.PublicKeyCredentialEntry;
 
 import androidx.annotation.RequiresApi;
+import androidx.credentials.exceptions.CreateCredentialException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.provider.BeginCreateCredentialOption;
+import androidx.credentials.provider.BeginCreateCredentialRequest;
+import androidx.credentials.provider.BeginCreateCredentialResponse;
+import androidx.credentials.provider.BeginCreatePublicKeyCredentialOption;
+import androidx.credentials.provider.BeginGetCredentialOption;
+import androidx.credentials.provider.BeginGetCredentialRequest;
+import androidx.credentials.provider.BeginGetCredentialResponse;
+import androidx.credentials.provider.BeginGetPublicKeyCredentialOption;
+import androidx.credentials.provider.ClearCredentialStateException;
+import androidx.credentials.provider.ClearCredentialStateRequest;
+import androidx.credentials.provider.CreateEntry;
+import androidx.credentials.provider.CredentialEntry;
+import androidx.credentials.provider.CredentialProviderService;
+import androidx.credentials.provider.PublicKeyCredentialEntry;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -67,10 +69,11 @@ public class SystemCredentialProviderService
         Slog.d(TAG, "begin create caller=" + callingPackage);
         List<CreateEntry> entries = new ArrayList<>();
         int code = 1000;
-        for (Object option : request.getBeginCreateCredentialOptions()) {
-            if (option instanceof BeginCreatePublicKeyCredentialRequest) {
-                BeginCreatePublicKeyCredentialRequest pk =
-                        (BeginCreatePublicKeyCredentialRequest) option;
+        for (BeginCreateCredentialOption option
+                : request.getBeginCreateCredentialOptions()) {
+            if (option instanceof BeginCreatePublicKeyCredentialOption) {
+                BeginCreatePublicKeyCredentialOption pk =
+                        (BeginCreatePublicKeyCredentialOption) option;
                 String accountName = "credential";
                 try {
                     JSONObject user = new JSONObject(pk.getRequestJson())
@@ -116,10 +119,10 @@ public class SystemCredentialProviderService
                         String userName = entry.optString("userName",
                                 "credential");
                         entries.add(new PublicKeyCredentialEntry(
-                                userName, userName,
+                                this, userName,
                                 pendingIntent("get", pk.getRequestJson(),
                                         callingPackage, code++),
-                                pk));
+                                pk, userName, null, null, false));
                     }
                 } catch (Exception e) {
                     Slog.w(TAG, "get matching failed", e);
@@ -134,7 +137,7 @@ public class SystemCredentialProviderService
     public void onClearCredentialStateRequest(
             ClearCredentialStateRequest request,
             CancellationSignal cancellationSignal,
-            OutcomeReceiver<Void, GetCredentialException> callback) {
+            OutcomeReceiver<Void, ClearCredentialStateException> callback) {
         Slog.d(TAG, "clear credential state");
         callback.onResult(null);
     }
