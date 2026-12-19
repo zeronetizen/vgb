@@ -708,6 +708,16 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                 for (Object arg : args) {
                     if (arg instanceof String) {
                         strings.add((String) arg);
+                    } else if (arg != null && arg.getClass().getSimpleName()
+                            .equals("VersionedPackage")) {
+                        try {
+                            Object name = arg.getClass()
+                                    .getMethod("getPackageName").invoke(arg);
+                            if (name instanceof String) {
+                                strings.add(0, (String) name);
+                            }
+                        } catch (Throwable ignored) {
+                        }
                     } else if (arg instanceof IntentSender) {
                         sender = (IntentSender) arg;
                     } else if (arg instanceof Integer && (Integer) arg >= 0
