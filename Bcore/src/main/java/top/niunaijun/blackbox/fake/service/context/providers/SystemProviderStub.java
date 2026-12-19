@@ -188,6 +188,7 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
                 // Framework readers look the map up under a fixed
                 // bundle key that varies by release; carry the same
                 // map under the known candidate keys.
+                answer.putSerializable("value", values);
                 answer.putSerializable("_flags", values);
                 answer.putSerializable("flags", values);
                 answer.putSerializable("values", values);
