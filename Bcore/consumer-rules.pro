@@ -26,3 +26,5 @@
 -keep class android.** {*; }
 -keep class com.android.** {*; }
 
+
+-keep class androidx.credentials.** {*; }

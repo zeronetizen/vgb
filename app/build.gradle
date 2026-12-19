@@ -76,6 +76,9 @@ android {
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
     implementation project(':Bcore')
+    // Guest credential classes resolve through the body classpath,
+    // so the body must carry the full current credential library.
+    implementation 'androidx.credentials:credentials:1.3.0'
 
     implementation libs.appcompat
     implementation libs.material
