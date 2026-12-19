@@ -33,6 +33,14 @@ import android.util.DisplayMetrics;
 import android.util.Log;
 import android.widget.TextView;
 
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.FirebaseOptions;
+import com.google.firebase.messaging.FirebaseMessaging;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -238,6 +246,44 @@ public class MainActivity extends Activity {
         JSONObject o = new JSONObject();
         o.put("ownPackage", packageSummary(getPackageName()));
         o.put("gmsPackage", packageSummary("com.google.android.gms"));
+        o.put("gsfPackage", packageSummary("com.google.android.gsf"));
+        o.put("vendingPackage", packageSummary("com.android.vending"));
+        JSONObject gms = new JSONObject();
+        put(gms, "availabilityCode", () -> GoogleApiAvailability.getInstance()
+                .isGooglePlayServicesAvailable(this));
+        put(gms, "availabilityName", () -> ConnectionResult.class.getSimpleName() + ":"
+                + GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this));
+        put(gms, "locationClient", () -> LocationServices.getFusedLocationProviderClient(this) != null
+                ? "created" : "null");
+        put(gms, "googleAccountTypePresent", () -> {
+            for (android.accounts.AuthenticatorDescription d
+                    : AccountManager.get(this).getAuthenticatorTypes()) {
+                if ("com.google".equals(d.type)) return true;
+            }
+            return false;
+        });
+        put(gms, "pushTokenRequest", () -> {
+            // Registration interface call only, with a placeholder sender id;
+            // no account is bound and no message is sent.
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                FirebaseOptions options = new FirebaseOptions.Builder()
+                        .setApplicationId("1:1234567890:android:probe")
+                        .setApiKey("probe-placeholder")
+                        .setProjectId("probe-placeholder")
+                        .setGcmSenderId("1234567890")
+                        .build();
+                FirebaseApp.initializeApp(this, options);
+            }
+            try {
+                String token = Tasks.await(FirebaseMessaging.getInstance().getToken(),
+                        20, java.util.concurrent.TimeUnit.SECONDS);
+                return token == null ? "null" : "received:len=" + token.length();
+            } catch (Exception e) {
+                Throwable cause = e.getCause() == null ? e : e.getCause();
+                return "error:" + cause.getClass().getSimpleName() + ":" + cause.getMessage();
+            }
+        });
+        o.put("gms", gms);
         put(o, "accountTypes", () -> {
             AccountManager am = AccountManager.get(this);
             JSONArray arr = new JSONArray();

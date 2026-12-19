@@ -7,6 +7,7 @@ import java.util.Set;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
+import top.niunaijun.blackbox.utils.Slog;
 
 
 public class GmsCore {
@@ -49,22 +50,33 @@ public class GmsCore {
 
     private static InstallResult installPackages(Set<String> list, int userId) {
         BlackBoxCore blackBoxCore = BlackBoxCore.get();
+        InstallResult summary = new InstallResult();
+        StringBuilder report = new StringBuilder();
         for (String packageName : list) {
             if (blackBoxCore.isInstalled(packageName, userId)) {
+                Slog.d(TAG, "dbg component install pkg=" + packageName + " state=already-present user=" + userId);
+                report.append(packageName).append(":present ");
                 continue;
             }
             try {
                 BlackBoxCore.getContext().getPackageManager().getApplicationInfo(packageName, 0);
             } catch (PackageManager.NameNotFoundException e) {
-                
+                Slog.d(TAG, "dbg component install pkg=" + packageName + " state=not-on-host user=" + userId);
+                report.append(packageName).append(":not-on-host ");
                 continue;
             }
             InstallResult installResult = blackBoxCore.installPackageAsUser(packageName, userId);
-            if (!installResult.success) {
-                return installResult;
+            Slog.d(TAG, "dbg component install pkg=" + packageName + " success=" + installResult.success
+                    + " msg=" + installResult.msg + " user=" + userId);
+            report.append(packageName).append(installResult.success ? ":installed " : ":failed ");
+            if (!installResult.success && GMS_PKG.equals(packageName)) {
+                summary.success = false;
+                summary.packageName = packageName;
             }
         }
-        return new InstallResult();
+        summary.msg = report.toString().trim();
+        Slog.d(TAG, "dbg component install summary success=" + summary.success + " " + summary.msg);
+        return summary;
     }
 
     private static void uninstallPackages(Set<String> list, int userId) {
@@ -80,12 +92,9 @@ public class GmsCore {
         googleApps.addAll(GOOGLE_SERVICE);
         googleApps.addAll(GOOGLE_APP);
 
-        InstallResult installResult = installPackages(googleApps, userId);
-        if (!installResult.success) {
-            uninstallGApps(userId);
-            return installResult;
-        }
-        return installResult;
+        // Partial results stay installed and are reported per package;
+        // rolling everything back hides which component is missing.
+        return installPackages(googleApps, userId);
     }
 
     public static void uninstallGApps(int userId) {

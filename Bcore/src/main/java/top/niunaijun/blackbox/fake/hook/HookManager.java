@@ -138,10 +138,10 @@ public class HookManager {
             addInjector(new SQLiteDatabaseProxy());
             addInjector(new ClassLoaderProxy());
             addInjector(new FileSystemProxy());
-            addInjector(new GmsProxy());
+            // Service answers come from the components installed in the space;
+            // no synthetic service or account answers are injected here.
             addInjector(new LevelDbProxy());
             addInjector(new DeviceIdProxy());
-            addInjector(new GoogleAccountManagerProxy());
             addInjector(new AuthenticationProxy());
             addInjector(new AndroidIdProxy());
             addInjector(new AudioPermissionProxy());
