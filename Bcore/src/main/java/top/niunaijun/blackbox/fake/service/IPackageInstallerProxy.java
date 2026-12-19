@@ -703,10 +703,11 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
             String packageName = null;
             IntentSender sender = null;
             int userId = BlackBoxCore.getUserId();
+            java.util.List<String> strings = new java.util.ArrayList<>();
             if (args != null) {
                 for (Object arg : args) {
-                    if (arg instanceof String && packageName == null) {
-                        packageName = (String) arg;
+                    if (arg instanceof String) {
+                        strings.add((String) arg);
                     } else if (arg instanceof IntentSender) {
                         sender = (IntentSender) arg;
                     } else if (arg instanceof Integer && (Integer) arg >= 0
@@ -715,7 +716,17 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                     }
                 }
             }
-            Slog.d(TAG, "uninstall pkg=" + packageName + " user=" + userId
+            for (String candidate : strings) {
+                if (!candidate.equals(top.niunaijun.blackbox.app.BActivityThread
+                        .getAppPackageName())) {
+                    packageName = candidate;
+                    break;
+                }
+            }
+            if (packageName == null && !strings.isEmpty()) {
+                packageName = strings.get(0);
+            }
+            Slog.d(TAG, "uninstall args=" + strings + " pkg=" + packageName + " user=" + userId
                     + " inSpace=" + isSpacePackage(packageName));
             if (packageName != null && isSpacePackage(packageName)) {
                 final String target = packageName;
