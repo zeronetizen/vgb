@@ -93,14 +93,27 @@ HOOK_JNI(jlong, nativeOpen, JNIEnv *env, jclass clazz, jstring path, jint flags,
 void UnixFileSystemHook::init(JNIEnv *env) {
     const char *className = "java/io/UnixFileSystem";
 
-    try {
-        JniHook::HookJniFun(env, "android/database/sqlite/SQLiteConnection", "nativeOpen",
-                            "(Ljava/lang/String;ILjava/lang/String;ZZ)J",
-                            (void *) new_nativeOpen, (void **) (&orig_nativeOpen), true);
-        ALOGD("UnixFileSystemHook: database open path answer ready");
-    } catch (...) {
-        ALOGD("UnixFileSystemHook: Failed to hook database open, continuing without it");
+    // The native open entry shape varies by platform release; try the
+    // known shapes, the one present on this device registers.
+    const char *dbSignatures[] = {
+            "(Ljava/lang/String;ILjava/lang/String;ZZ)J",
+            "(Ljava/lang/String;ILjava/lang/String;Z)J",
+            "(Ljava/lang/String;I)J",
+    };
+    for (const char *sign : dbSignatures) {
+        for (bool isStatic : {true, false}) {
+            try {
+                JniHook::HookJniFun(env, "android/database/sqlite/SQLiteConnection", "nativeOpen",
+                                    sign, (void *) new_nativeOpen,
+                                    (void **) (&orig_nativeOpen), isStatic);
+            } catch (...) {
+            }
+            if (orig_nativeOpen != nullptr) break;
+        }
+        if (orig_nativeOpen != nullptr) break;
     }
+    ALOGD("UnixFileSystemHook: database open path answer %s",
+          orig_nativeOpen != nullptr ? "ready" : "unavailable");
     
     
     try {
