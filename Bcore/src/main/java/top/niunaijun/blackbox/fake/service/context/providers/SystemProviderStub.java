@@ -179,8 +179,7 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
                 if (prefix == null && name != null) {
                     prefix = name;
                 }
-                android.util.ArrayMap<String, String> values =
-                        new android.util.ArrayMap<>();
+                HashMap<String, String> values = new HashMap<>();
                 for (Map.Entry<String, String> entry : sConfigStore.entrySet()) {
                     if (prefix == null || entry.getKey().startsWith(prefix)) {
                         values.put(entry.getKey(), entry.getValue());
