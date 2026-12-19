@@ -118,7 +118,7 @@ public class SystemCredentialProviderService
                         String userName = entry.optString("userName",
                                 "credential");
                         entries.add(new PublicKeyCredentialEntry.Builder(
-                                userName,
+                                this, userName,
                                 pendingIntent("get", pk.getRequestJson(),
                                         callingPackage, code++), pk)
                                 .setDisplayName(userName).build());
