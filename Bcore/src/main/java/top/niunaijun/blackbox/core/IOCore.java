@@ -88,6 +88,20 @@ public class IOCore {
         return path;
     }
 
+    /** Map a real space path back to its logical shape for answers. */
+    public String unredirectPath(String path) {
+        if (TextUtils.isEmpty(path)) {
+            return path;
+        }
+        for (Map.Entry<String, String> e : mRedirectMap.entrySet()) {
+            String real = e.getValue();
+            if (path.equals(real) || path.startsWith(real + "/")) {
+                return e.getKey() + path.substring(real.length());
+            }
+        }
+        return path;
+    }
+
     public File redirectPath(File path) {
         if (path == null)
             return null;

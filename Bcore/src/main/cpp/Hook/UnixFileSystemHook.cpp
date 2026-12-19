@@ -6,11 +6,25 @@
 #include "UnixFileSystemHook.h"
 #import "JniHook/JniHook.h"
 #include "BaseHook.h"
+#include <cstdlib>
 
 
 HOOK_JNI(jstring, canonicalize0, JNIEnv *env, jobject obj, jstring path) {
     jstring redirect = IO::redirectPath(env, path);
-    return orig_canonicalize0(env, obj, redirect);
+    jstring canonical = orig_canonicalize0(env, obj, redirect);
+    if (canonical == nullptr) {
+        return canonical;
+    }
+    // Canonical answers keep the logical directory shape.
+    const char *chars = env->GetStringUTFChars(canonical, nullptr);
+    const char *logical = IO::unredirectPath(chars);
+    jstring result = canonical;
+    if (logical != chars) {
+        result = env->NewStringUTF(logical);
+        free(const_cast<char *>(logical));
+    }
+    env->ReleaseStringUTFChars(canonical, chars);
+    return result;
 }
 
 
@@ -84,6 +98,14 @@ void UnixFileSystemHook::init(JNIEnv *env) {
 
     
     
+    try {
+        JniHook::HookJniFun(env, className, "getBooleanAttributes0", "(Ljava/lang/String;)I",
+                            (void *) new_getBooleanAttributes0,
+                            (void **) (&orig_getBooleanAttributes0), false);
+    } catch (...) {
+        ALOGD("UnixFileSystemHook: Failed to hook getBooleanAttributes0, continuing without it");
+    }
+
     try {
         JniHook::HookJniFun(env, className, "getLastModifiedTime0", "(Ljava/io/File;)J",
                             (void *) new_getLastModifiedTime0, (void **) (&orig_getLastModifiedTime0),

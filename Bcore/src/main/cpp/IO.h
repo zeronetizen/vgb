@@ -29,6 +29,10 @@ public:
     static jobject redirectPath(JNIEnv *env, jobject path);
 
     static const char *redirectPath(const char *__path);
+
+    // Map a real space path back to its logical shape (for answers such
+    // as canonical paths). Returns malloc'd string or the input.
+    static const char *unredirectPath(const char *__path);
 };
 
 

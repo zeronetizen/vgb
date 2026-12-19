@@ -19,7 +19,7 @@ char *replace(const char *str, const char *src, const char *dst) {
 
     size_t result_len = strlen(str) + (strlen(dst) - strlen(src)) * count + 1;
     char *result = (char *) malloc(result_len);
-    memset(result, 0, strlen(result));
+    memset(result, 0, result_len);
 
     const char *left = str;
     const char *right = nullptr;
@@ -34,50 +34,30 @@ char *replace(const char *str, const char *src, const char *dst) {
     return result;
 }
 
-const char *IO::redirectPath(const char *__path) {
-    
-    if (strstr(__path, "resource-cache")) {
-        ALOGD("Blocking resource-cache path: %s", __path);
-        return "/dev/null";
-    }
-    
-    
-    if (strstr(__path, "@idmap")) {
-        ALOGD("Blocking idmap path: %s", __path);
-        return "/dev/null";
-    }
-    
-    
-    if (strstr(__path, "systemui") && (strstr(__path, ".frro") || strstr(__path, "-accent-") || strstr(__path, "-dynamic-") || strstr(__path, "-neutral-"))) {
-        ALOGD("Blocking systemui problematic path: %s", __path);
-        return "/dev/null";
-    }
-    
-    
-    if (strstr(__path, "data@resource-cache@")) {
-        ALOGD("Blocking data@resource-cache@ pattern: %s", __path);
-        return "/dev/null";
-    }
-    
-    
-    if (strstr(__path, ".frro")) {
-        ALOGD("Blocking .frro file: %s", __path);
-        return "/dev/null";
-    }
-    
-    
-    if (strstr(__path, "systemui")) {
-        ALOGD("Blocking systemui path: %s", __path);
-        return "/dev/null";
-    }
+static bool prefixMatch(const char *path, const char *prefix) {
+    size_t len = strlen(prefix);
+    return strncmp(path, prefix, len) == 0 && (path[len] == '\0' || path[len] == '/');
+}
 
-    list<IO::RelocateInfo>::iterator iterator;
-    for (iterator = relocate_rule.begin(); iterator != relocate_rule.end(); ++iterator) {
-        IO::RelocateInfo info = *iterator;
-        if (strstr(__path, info.targetPath) && !strstr(__path, "/blackbox/")) {
-            char *ret = replace(__path, info.targetPath, info.relocatePath);
-            
-            return ret;
+const char *IO::redirectPath(const char *__path) {
+    if (__path == nullptr || strstr(__path, "/blackbox/")) {
+        return __path;
+    }
+    for (auto &info : relocate_rule) {
+        if (prefixMatch(__path, info.targetPath)) {
+            return replace(__path, info.targetPath, info.relocatePath);
+        }
+    }
+    return __path;
+}
+
+const char *IO::unredirectPath(const char *__path) {
+    if (__path == nullptr) {
+        return __path;
+    }
+    for (auto &info : relocate_rule) {
+        if (prefixMatch(__path, info.relocatePath)) {
+            return replace(__path, info.relocatePath, info.targetPath);
         }
     }
     return __path;

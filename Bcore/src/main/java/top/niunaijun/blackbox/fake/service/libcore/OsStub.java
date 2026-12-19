@@ -56,7 +56,11 @@ public class OsStub extends ClassInvocationStub {
                 }
             }
         }
-        return super.invoke(proxy, method, args);
+        Object result = super.invoke(proxy, method, args);
+        if (result instanceof String && "realpath".equals(method.getName())) {
+            return IOCore.get().unredirectPath((String) result);
+        }
+        return result;
     }
 
     @ProxyMethod("getuid")
