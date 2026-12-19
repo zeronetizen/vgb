@@ -85,37 +85,26 @@ HOOK_JNI(jboolean, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
 // Database files are opened below the Java layer with the path string
 // the guest supplied; rewrite that one entry point to the real path.
 HOOK_JNI(jlong, nativeOpen, JNIEnv *env, jclass clazz, jstring path, jint flags,
-         jstring label, jboolean enableTrace, jboolean enableProfile) {
+         jstring label, jboolean enableTrace, jboolean enableProfile,
+         jint lookasideSlotSize, jint lookasideSlotCount) {
     jstring redirect = IO::redirectPath(env, path);
-    return orig_nativeOpen(env, clazz, redirect, flags, label, enableTrace, enableProfile);
+    return orig_nativeOpen(env, clazz, redirect, flags, label, enableTrace, enableProfile,
+                           lookasideSlotSize, lookasideSlotCount);
 }
 
 void UnixFileSystemHook::init(JNIEnv *env) {
     const char *className = "java/io/UnixFileSystem";
 
-    // The native open entry shape varies by platform release; try the
-    // known shapes, the one present on this device registers.
-    const char *dbSignatures[] = {
-            "(Ljava/lang/String;ILjava/lang/String;ZZ)J",
-            "(Ljava/lang/String;ILjava/lang/String;Z)J",
-            "(Ljava/lang/String;I)J",
-    };
-    for (const char *sign : dbSignatures) {
-        for (bool isStatic : {true, false}) {
-            try {
-                JniHook::HookJniFun(env, "android/database/sqlite/SQLiteConnection", "nativeOpen",
-                                    sign, (void *) new_nativeOpen,
-                                    (void **) (&orig_nativeOpen), isStatic);
-            } catch (...) {
-            }
-            if (orig_nativeOpen != nullptr) break;
-        }
-        if (orig_nativeOpen != nullptr) break;
+    try {
+        JniHook::HookJniFun(env, "android/database/sqlite/SQLiteConnection", "nativeOpen",
+                            "(Ljava/lang/String;ILjava/lang/String;ZZII)J",
+                            (void *) new_nativeOpen, (void **) (&orig_nativeOpen), true);
+        ALOGD("UnixFileSystemHook: database open path answer %s",
+              orig_nativeOpen != nullptr ? "ready" : "unavailable");
+    } catch (...) {
+        ALOGD("UnixFileSystemHook: Failed to hook database open, continuing without it");
     }
-    ALOGD("UnixFileSystemHook: database open path answer %s",
-          orig_nativeOpen != nullptr ? "ready" : "unavailable");
-    
-    
+
     try {
         JniHook::HookJniFun(env, className, "canonicalize0", "(Ljava/lang/String;)Ljava/lang/String;",
                             (void *) new_canonicalize0, (void **) (&orig_canonicalize0), false);
