@@ -9,4 +9,6 @@ the source files are retained unchanged.
 
 Local changes are limited to build configuration (build.gradle):
 compileSdk/minSdk aligned with this project, arm64-v8a only, and the
-CMake/NDK versions pinned to the ones CI installs. No source changes.
+CMake/NDK versions pinned to the ones CI installs, plus one
+#include <cstddef> in utils/scoped_local_ref.h, which newer NDK
+headers no longer pull in transitively.
