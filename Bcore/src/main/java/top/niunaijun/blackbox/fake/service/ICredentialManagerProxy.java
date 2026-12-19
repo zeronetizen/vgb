@@ -109,9 +109,7 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
                 return;
             }
             cacheField.setAccessible(true);
-            @SuppressWarnings("unchecked")
-            Map<String, Object> cache =
-                    (Map<String, Object>) cacheField.get(base);
+            Object cache = cacheField.get(base);
             if (cache == null) return;
             Class<?> managerClass = Class.forName(
                     "android.credentials.CredentialManager");
@@ -122,8 +120,28 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
             ctor.setAccessible(true);
             Object manager = ctor.newInstance(context,
                     instance.getProxyInvocation());
-            Object previous = cache.put(Context.CREDENTIAL_SERVICE,
-                    manager);
+            Object previous;
+            if (cache instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> map = (Map<String, Object>) cache;
+                previous = map.put(Context.CREDENTIAL_SERVICE, manager);
+            } else if (cache instanceof Object[]) {
+                Object[] array = (Object[]) cache;
+                Class<?> registry = Class.forName(
+                        "android.app.SystemServiceRegistry");
+                Method indexMethod = registry.getDeclaredMethod(
+                        "getSystemServiceIndex", String.class);
+                indexMethod.setAccessible(true);
+                int index = (Integer) indexMethod.invoke(null,
+                        Context.CREDENTIAL_SERVICE);
+                previous = array[index];
+                array[index] = manager;
+                Slog.d(TAG, "credential manager cache index=" + index);
+            } else {
+                Slog.w(TAG, "context service cache shape "
+                        + cache.getClass().getName());
+                return;
+            }
             Slog.d(TAG, "credential manager answer installed guest="
                     + BlackBoxCore.getAppPackageName()
                     + " previous=" + (previous != null));
