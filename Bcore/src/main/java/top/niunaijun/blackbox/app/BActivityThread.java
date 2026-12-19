@@ -438,6 +438,10 @@ public class BActivityThread extends IBActivityThread.Stub {
         // not been created yet, so entry callbacks are in place
         // before any guest code runs. Failures stay inside the
         // loader and never block the guest.
+        // Archive constructors open in native code; rewrite their path
+        // argument before any guest code runs.
+        top.niunaijun.blackbox.core.ZipPathAnswers.install();
+
         try {
             top.niunaijun.blackbox.core.module.ModuleLoader.loadForGuest(
                     packageName, processName,
