@@ -127,44 +127,26 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
                 previous = map.put(Context.CREDENTIAL_SERVICE, manager);
             } else if (cache instanceof Object[]) {
                 Object[] array = (Object[]) cache;
-                Class<?> registry = Class.forName(
-                        "android.app.SystemServiceRegistry");
-                Object fetcher = null;
-                for (Field field : registry.getDeclaredFields()) {
-                    if (!Map.class.isAssignableFrom(field.getType())) {
-                        continue;
-                    }
-                    field.setAccessible(true);
-                    Map<?, ?> map = (Map<?, ?>) field.get(null);
-                    if (map != null) {
-                        Object value = map.get(
-                                Context.CREDENTIAL_SERVICE);
-                        if (value != null
-                                && !(value instanceof String)) {
-                            fetcher = value;
-                            break;
-                        }
+                Object fetched = context.getSystemService(
+                        Context.CREDENTIAL_SERVICE);
+                int index = -1;
+                for (int i = 0; i < array.length; i++) {
+                    if (array[i] == fetched && fetched != null) {
+                        index = i;
+                        break;
                     }
                 }
-                if (fetcher == null) {
-                    Slog.w(TAG, "credential service fetcher not found");
+                Slog.d(TAG, "credential manager cache slot=" + index
+                        + " fetched=" + (fetched != null)
+                        + " context=" + context.getClass().getSimpleName()
+                        + " baseId=" + System.identityHashCode(base)
+                        + " arrayId=" + System.identityHashCode(array));
+                if (index < 0) {
+                    Slog.w(TAG, "credential manager slot not found");
                     return;
                 }
-                Field indexField = null;
-                Class<?> fetcherType = fetcher.getClass();
-                while (fetcherType != null && indexField == null) {
-                    try {
-                        indexField = fetcherType.getDeclaredField(
-                                "mCacheIndex");
-                    } catch (NoSuchFieldException e) {
-                        fetcherType = fetcherType.getSuperclass();
-                    }
-                }
-                indexField.setAccessible(true);
-                int index = indexField.getInt(fetcher);
                 previous = array[index];
                 array[index] = manager;
-                Slog.d(TAG, "credential manager cache index=" + index);
             } else {
                 Slog.w(TAG, "context service cache shape "
                         + cache.getClass().getName());
