@@ -9,16 +9,15 @@ import android.os.OutcomeReceiver;
 import androidx.annotation.RequiresApi;
 import androidx.credentials.exceptions.CreateCredentialException;
 import androidx.credentials.exceptions.GetCredentialException;
-import androidx.credentials.provider.BeginCreateCredentialOption;
 import androidx.credentials.provider.BeginCreateCredentialRequest;
 import androidx.credentials.provider.BeginCreateCredentialResponse;
-import androidx.credentials.provider.BeginCreatePublicKeyCredentialOption;
+import androidx.credentials.provider.BeginCreatePublicKeyCredentialRequest;
 import androidx.credentials.provider.BeginGetCredentialOption;
 import androidx.credentials.provider.BeginGetCredentialRequest;
 import androidx.credentials.provider.BeginGetCredentialResponse;
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption;
-import androidx.credentials.provider.ClearCredentialStateException;
-import androidx.credentials.provider.ClearCredentialStateRequest;
+import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.credentials.provider.ProviderClearCredentialStateRequest;
 import androidx.credentials.provider.CreateEntry;
 import androidx.credentials.provider.CredentialEntry;
 import androidx.credentials.provider.CredentialProviderService;
@@ -69,11 +68,11 @@ public class SystemCredentialProviderService
         Slog.d(TAG, "begin create caller=" + callingPackage);
         List<CreateEntry> entries = new ArrayList<>();
         int code = 1000;
-        for (BeginCreateCredentialOption option
+        for (BeginCreateCredentialRequest option
                 : request.getBeginCreateCredentialOptions()) {
-            if (option instanceof BeginCreatePublicKeyCredentialOption) {
-                BeginCreatePublicKeyCredentialOption pk =
-                        (BeginCreatePublicKeyCredentialOption) option;
+            if (option instanceof BeginCreatePublicKeyCredentialRequest) {
+                BeginCreatePublicKeyCredentialRequest pk =
+                        (BeginCreatePublicKeyCredentialRequest) option;
                 String accountName = "credential";
                 try {
                     JSONObject user = new JSONObject(pk.getRequestJson())
@@ -135,9 +134,9 @@ public class SystemCredentialProviderService
 
     @Override
     public void onClearCredentialStateRequest(
-            ClearCredentialStateRequest request,
+            ProviderClearCredentialStateRequest request,
             CancellationSignal cancellationSignal,
-            OutcomeReceiver<Void, ClearCredentialStateException> callback) {
+            OutcomeReceiver<Void, ClearCredentialException> callback) {
         Slog.d(TAG, "clear credential state");
         callback.onResult(null);
     }
