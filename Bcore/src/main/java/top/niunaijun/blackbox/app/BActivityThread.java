@@ -424,6 +424,31 @@ public class BActivityThread extends IBActivityThread.Stub {
             Slog.w(TAG, "logical directory answer flip failed for " + packageName + ": " + t);
         }
 
+        // Credential package classes resolve through the body
+        // classpath so guest credential requests reach the body
+        // store wiring. Installed before the guest application
+        // is created, so no guest copy is defined first.
+        try {
+            ClassLoader guestLoader =
+                    BRLoadedApk.get(loadedApk).getClassLoader();
+            if (guestLoader != null
+                    && !(guestLoader instanceof
+                    top.niunaijun.blackbox.fake.service
+                            .CredentialClassLoader)) {
+                java.lang.reflect.Field field = loadedApk.getClass()
+                        .getDeclaredField("mClassLoader");
+                field.setAccessible(true);
+                field.set(loadedApk,
+                        new top.niunaijun.blackbox.fake.service
+                                .CredentialClassLoader(guestLoader));
+                Slog.d(TAG, "credential class loader live for "
+                        + packageName);
+            }
+        } catch (Throwable t) {
+            Slog.w(TAG, "credential class loader install failed for "
+                    + packageName + ": " + t);
+        }
+
         AppBindData bindData = new AppBindData();
         bindData.appInfo = applicationInfo;
         bindData.processName = processName;
