@@ -89,7 +89,7 @@ public class BCredentialStoreService
                 + " user=" + userId);
         try {
             JSONObject options = new JSONObject(requestJson);
-            JSONArray matching = store().matchingEntries(options);
+            JSONArray matching = store().matchingEntries(options, userId);
             if (matching.length() == 0) {
                 Slog.d(TAG, "get no matching entry");
                 return error("no_credential", "no matching entry");
@@ -104,7 +104,7 @@ public class BCredentialStoreService
             if (!approved) {
                 return error("cancelled", "user cancelled");
             }
-            String result = store().assertEntry(options, origin);
+            String result = store().assertEntry(options, origin, userId);
             if (result == null) {
                 return error("no_credential", "no matching entry");
             }

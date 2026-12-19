@@ -406,6 +406,72 @@ public class MainActivity extends Activity {
             Log.d(TAG, "dbg dnsAndOkHttp " + r);
             return r;
         });
+        put(o, "diskJournal", () -> {
+            JSONObject r = new JSONObject();
+            java.io.File dir = new java.io.File(getCacheDir(), "journal-check");
+            dir.mkdirs();
+            java.io.File journal = new java.io.File(dir, "journal");
+            java.io.File tmp = new java.io.File(dir, "journal.tmp");
+            java.io.File entry = new java.io.File(dir, "entry.0");
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(entry)) {
+                fos.write(new byte[4096]);
+                fos.getFD().sync();
+            }
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                fos.write("journal\n1\n1\nCLEAN entry 4096\n".getBytes("UTF-8"));
+                fos.getFD().sync();
+            }
+            r.put("entryBytes", entry.length());
+            r.put("renameOk", tmp.renameTo(journal));
+            r.put("journalBytes", journal.length());
+            r.put("canonical", journal.getCanonicalPath());
+            r.put("files", new JSONArray(java.util.Arrays.asList(
+                    dir.list() == null ? new String[0] : dir.list())));
+            Log.d(TAG, "dbg diskJournal " + r);
+            return r;
+        });
+        put(o, "iconFetch", () -> {
+            JSONObject r = new JSONObject();
+            String[] urls = {
+                "https://f-droid.org/repo/icons-640/org.fdroid.fdroid.2030000.png",
+                "https://f-droid.org/repo/icons/org.fdroid.fdroid.2030000.png",
+                "https://f-droid.org/repo/org.fdroid.fdroid/en-US/icon.png"
+            };
+            okhttp3.OkHttpClient client = new okhttp3.OkHttpClient.Builder()
+                    .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                    .build();
+            for (int i = 0; i < urls.length; i++) {
+                try (okhttp3.Response response = client.newCall(
+                        new okhttp3.Request.Builder().url(urls[i]).build()).execute()) {
+                    byte[] body = response.body() == null ? new byte[0]
+                            : response.body().bytes();
+                    r.put("code" + i, response.code());
+                    r.put("bytes" + i, body.length);
+                    r.put("type" + i, String.valueOf(response.header("Content-Type")));
+                } catch (Throwable t2) {
+                    r.put("error" + i, t2.getClass().getSimpleName()
+                            + ":" + t2.getMessage());
+                }
+            }
+            Log.d(TAG, "dbg iconFetch " + r);
+            return r;
+        });
+        put(o, "spaceMarker", () -> {
+            JSONObject r = new JSONObject();
+            java.io.File marker = new java.io.File(getFilesDir(), "space-marker.txt");
+            String existing = "none";
+            if (marker.isFile()) {
+                existing = new String(java.nio.file.Files.readAllBytes(
+                        marker.toPath()), "UTF-8").trim();
+            }
+            r.put("existing", existing);
+            String value = getApplicationInfo().dataDir;
+            java.nio.file.Files.write(marker.toPath(),
+                    value.getBytes("UTF-8"));
+            r.put("written", value);
+            return r;
+        });
         put(o, "accountTypes", () -> {
             AccountManager am = AccountManager.get(this);
             JSONArray arr = new JSONArray();

@@ -14,6 +14,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.input.input
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.core.module.ModuleStore
 import top.niunaijun.blackboxa.R
 import top.niunaijun.blackboxa.app.App
 import top.niunaijun.blackboxa.app.AppManager
@@ -57,6 +58,7 @@ class MainActivity : LoadingActivity() {
                 Log.e(TAG, "Error in onBeforeMainActivityOnCreate: ${e.message}")
             }
 
+            handleAutomation(intent)
             setContentView(viewBinding.root)
             initToolbar(viewBinding.toolbarLayout.toolbar, R.string.app_name)
             initViewPager()
@@ -79,6 +81,60 @@ class MainActivity : LoadingActivity() {
             
             showErrorDialog("Failed to initialize app: ${e.message}")
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAutomation(intent)
+    }
+
+    // Internal automation entry (body UI only; management screens are
+    // not exported). Extras: op + package + user. Result in logcat
+    // under MainActivity as "automation op=... result=...".
+    private fun handleAutomation(intent: Intent?) {
+        val op = intent?.getStringExtra("op") ?: return
+        val pkg = intent.getStringExtra("package") ?: ""
+        val user = intent.getIntExtra("user", 0)
+        Thread {
+            var result = "unknown-op"
+            try {
+                val core = BlackBoxCore.get()
+                result = when (op) {
+                    "create_user" -> "ok id=" + core.createUser(user).id
+                    "delete_user" -> { core.deleteUser(user); "ok" }
+                    "list_users" -> "ok users=" + core.users.map { it.id }
+                    "install_pkg" -> {
+                        val r = core.installPackageAsUser(pkg, user)
+                        "success=" + r.success + " msg=" + r.msg
+                    }
+                    "uninstall_pkg" -> { core.uninstallPackageAsUser(pkg, user); "ok" }
+                    "launch_pkg" -> "ok launched=" + core.launchApk(pkg, user)
+                    "is_installed" -> "ok installed=" + core.isInstalled(pkg, user)
+                    "module_users" -> {
+                        val users = (intent.getStringExtra("users") ?: "")
+                            .split(",").mapNotNull { it.trim().toIntOrNull() }
+                        "ok set=" + ModuleStore.setUsers(pkg, users) + " users=" + users
+                    }
+                    "module_action" -> {
+                        val action = intent.getStringExtra("action") ?: ""
+                        when (action) {
+                            "import" -> { ModuleStore.importFromHost(this, pkg); "ok" }
+                            "enable" -> "ok set=" + ModuleStore.setEnabled(pkg, true)
+                            "disable" -> "ok set=" + ModuleStore.setEnabled(pkg, false)
+                            "delete" -> "ok set=" + ModuleStore.delete(pkg)
+                            else -> "unknown-action"
+                        }
+                    }
+                    else -> "unknown-op"
+                }
+            } catch (e: Exception) {
+                result = "failed:" + e.javaClass.simpleName + ":" + e.message
+                Log.w(TAG, "automation failed", e)
+            }
+            Log.d(TAG, "automation op=" + op + " package=" + pkg +
+                    " user=" + user + " result=" + result)
+        }.start()
     }
 
     private fun checkStoragePermission() {

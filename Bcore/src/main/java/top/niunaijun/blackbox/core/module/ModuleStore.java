@@ -49,9 +49,15 @@ public final class ModuleStore {
         public List<String> scope = new ArrayList<>();
         public boolean enabled;
         public String file;
+        /** Space ids this module applies to; empty means all spaces. */
+        public List<Integer> users = new ArrayList<>();
 
         public boolean inScope(String guestPackage) {
             return scope.contains(guestPackage);
+        }
+
+        public boolean inSpace(int userId) {
+            return users.isEmpty() || users.contains(userId);
         }
     }
 
@@ -85,6 +91,12 @@ public final class ModuleStore {
                 r.entry = o.optString("entry");
                 r.enabled = o.optBoolean("enabled", false);
                 r.file = o.optString("file");
+                JSONArray users = o.optJSONArray("users");
+                if (users != null) {
+                    for (int j = 0; j < users.length(); j++) {
+                        r.users.add(users.optInt(j));
+                    }
+                }
                 JSONArray scope = o.optJSONArray("scope");
                 if (scope != null) {
                     for (int j = 0; j < scope.length(); j++) {
@@ -120,6 +132,11 @@ public final class ModuleStore {
                 scope.put(s);
             }
             o.put("scope", scope);
+            JSONArray users = new JSONArray();
+            for (Integer u : r.users) {
+                users.put(u.intValue());
+            }
+            o.put("users", users);
             arr.put(o);
         }
         File tmp = new File(d, "registry.json.tmp");
@@ -188,6 +205,9 @@ public final class ModuleStore {
         Record old = find(records, packageName);
         r.enabled = old == null || old.enabled;
         if (old != null) {
+            r.users = old.users;
+        }
+        if (old != null) {
             records.remove(old);
         }
         records.add(r);
@@ -212,6 +232,21 @@ public final class ModuleStore {
         save(records);
         Slog.d(TAG, "dbg setEnabled package=" + packageName
                 + " enabled=" + enabled);
+        return true;
+    }
+
+    public static synchronized boolean setUsers(String packageName,
+                                                List<Integer> users)
+            throws Exception {
+        List<Record> records = list();
+        Record r = find(records, packageName);
+        if (r == null) {
+            return false;
+        }
+        r.users = new ArrayList<>(users);
+        save(records);
+        Slog.d(TAG, "dbg setUsers package=" + packageName
+                + " users=" + r.users);
         return true;
     }
 

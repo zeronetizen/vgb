@@ -112,7 +112,7 @@ public class SystemCredentialProviderService
                         (BeginGetPublicKeyCredentialOption) option;
                 try {
                     JSONArray matching = store.matchingEntries(
-                            new JSONObject(pk.getRequestJson()));
+                            new JSONObject(pk.getRequestJson()), 0);
                     for (int i = 0; i < matching.length(); i++) {
                         JSONObject entry = matching.getJSONObject(i);
                         String userName = entry.optString("userName",

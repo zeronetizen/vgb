@@ -44,7 +44,8 @@ public final class ModuleLoader {
         int matched = 0;
         int loaded = 0;
         for (ModuleStore.Record r : records) {
-            if (!r.enabled || !r.inScope(guestPackage)) {
+            if (!r.enabled || !r.inScope(guestPackage)
+                    || !r.inSpace(top.niunaijun.blackbox.BlackBoxCore.getUserId())) {
                 continue;
             }
             matched++;

@@ -137,14 +137,14 @@ final class CredentialStore {
 
     // ---------- queries ----------
 
-    JSONArray matchingEntries(JSONObject options) throws Exception {
+    JSONArray matchingEntries(JSONObject options, int userId) throws Exception {
         String rpId = options.optString("rpId", "");
         JSONArray allow = options.optJSONArray("allowCredentials");
         JSONArray entries = loadEntries();
         JSONArray out = new JSONArray();
         for (int i = entries.length() - 1; i >= 0; i--) {
             JSONObject e = entries.getJSONObject(i);
-            if (matches(e, rpId, allow)) out.put(e);
+            if (e.optInt("userId", 0) == userId && matches(e, rpId, allow)) out.put(e);
         }
         return out;
     }
@@ -208,6 +208,7 @@ final class CredentialStore {
             m.put("displayName", e.optString("displayName"));
             m.put("alg", e.optInt("alg", -7));
             m.put("signCount", e.optInt("signCount", 0));
+            m.put("userId", e.optInt("userId", 0));
             m.put("createdAt", e.optLong("createdAt", 0));
             m.put("lastUsedAt", e.optLong("lastUsedAt", 0));
             out.put(m);
@@ -257,7 +258,8 @@ final class CredentialStore {
                 String id = item == null ? "" : item.optString("id");
                 for (int j = 0; j < entries.length(); j++) {
                     JSONObject e = entries.getJSONObject(j);
-                    if (rpId.equals(e.optString("rpId"))
+                    if (e.optInt("userId", 0) == userId
+                            && rpId.equals(e.optString("rpId"))
                             && id.equals(e.optString("credId"))) {
                         throw new IllegalStateException(
                                 "credential already registered");
@@ -353,7 +355,7 @@ final class CredentialStore {
 
     // ---------- assertion ----------
 
-    synchronized String assertEntry(JSONObject options, String origin)
+    synchronized String assertEntry(JSONObject options, String origin, int userId)
             throws Exception {
         String challenge = options.optString("challenge", "");
         if (challenge.isEmpty()) {
@@ -365,7 +367,7 @@ final class CredentialStore {
         JSONObject chosen = null;
         for (int i = entries.length() - 1; i >= 0; i--) {
             JSONObject e = entries.getJSONObject(i);
-            if (matches(e, rpId, allow)) {
+            if (e.optInt("userId", 0) == userId && matches(e, rpId, allow)) {
                 chosen = e;
                 break;
             }

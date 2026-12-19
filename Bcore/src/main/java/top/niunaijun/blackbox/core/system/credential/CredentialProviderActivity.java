@@ -150,7 +150,7 @@ public class CredentialProviderActivity extends Activity {
             } else {
                 CredentialStore store = new CredentialStore(this);
                 String responseJson = store.assertEntry(
-                        new JSONObject(mRequestJson), origin());
+                        new JSONObject(mRequestJson), origin(), 0);
                 if (responseJson == null) {
                     PendingIntentHandler.setGetCredentialException(result,
                             new NoCredentialException(
