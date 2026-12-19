@@ -117,6 +117,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         addMethodHook(new ValueMethodProxy("removeOnPermissionsChangeListener", 0));
         addMethodHook(new SimpleAudioPermissionHook());
         addMethodHook(new CheckSelfPermission());
+        addMethodHook(new CheckUidPermission());
         addMethodHook(new ShouldShowRequestPermissionRationale());
         addMethodHook(new RequestPermissions());
         addMethodHook(new DisableIconLoading());
@@ -513,6 +514,11 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String packageName = (String) args[1];
             
             
+            if (isDeviceConfigPermission(permission)) {
+                Slog.d(TAG, "checkPermission: device config granted: " + permission + " to " + packageName);
+                return PackageManager.PERMISSION_GRANTED;
+            }
+
             if (isAudioPermission(permission)) {
                 Slog.d(TAG, "SimpleAudioPermissionHook: Granting audio permission: " + permission + " to " + packageName);
                 return PackageManager.PERMISSION_GRANTED;
@@ -543,6 +549,11 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String packageName = (String) args[1];
             
             
+            if (isDeviceConfigPermission(permission)) {
+                Slog.d(TAG, "checkSelfPermission: device config granted: " + permission + " to " + packageName);
+                return PackageManager.PERMISSION_GRANTED;
+            }
+
             if (isAudioPermission(permission)) {
                 Slog.d(TAG, "CheckSelfPermission: Granting audio permission: " + permission + " to " + packageName);
                 return PackageManager.PERMISSION_GRANTED;
@@ -561,6 +572,20 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             }
             
             
+            return method.invoke(who, args);
+        }
+    }
+
+    @ProxyMethod("checkUidPermission")
+    public static class CheckUidPermission extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            String permission = (String) args[0];
+            if (isDeviceConfigPermission(permission)) {
+                Slog.d(TAG, "checkUidPermission: device config granted: " + permission
+                        + " uid=" + args[1]);
+                return PackageManager.PERMISSION_GRANTED;
+            }
             return method.invoke(who, args);
         }
     }
@@ -623,6 +648,14 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     }
 
     
+    // Device config reads/writes are answered from the space-local
+    // store in the settings provider stub, so the permission
+    // answer matches that surface.
+    private static boolean isDeviceConfigPermission(String permission) {
+        return "android.permission.READ_DEVICE_CONFIG".equals(permission)
+                || "android.permission.WRITE_DEVICE_CONFIG".equals(permission);
+    }
+
     private static boolean isStorageOrMediaPermission(String permission) {
         if (permission == null) return false;
         

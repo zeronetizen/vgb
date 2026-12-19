@@ -420,7 +420,7 @@ public class BActivityThread extends IBActivityThread.Stub {
                 field.setAccessible(true);
                 field.set(loadedApk,
                         top.niunaijun.blackbox.fake.service
-                                .CredentialClassLoader.wrapGuest(
+                                .CredentialClassLoader.installGuest(
                                         applicationInfo, guestLoader));
                 Slog.d(TAG, "credential class loader live for "
                         + packageName);

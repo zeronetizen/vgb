@@ -145,13 +145,17 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     args[1] = BlackBoxCore.getHostPkg();
                 }
 
+                // System authorities stay with the host. Every other
+                // authority resolves in the space first: components
+                // installed in the space (including the Google
+                // service components) must answer from the space,
+                // not from a same-named host install, otherwise the
+                // host copy runs with host identity and its own
+                // permission shape. Host is only the fallback when
+                // the space has no such provider.
                 if (auth.equals("settings")
                         || auth.equals("media")
                         || auth.equals("telephony")
-                        || ((String) auth).contains("com.google.android.gms")
-                        || ((String) auth).contains("com.android.vending")
-                        || ((String) auth).contains("com.google.android.gsf")
-                        || auth.equals("com.google.android.gms.chimera")
                         || auth.equals("com.huawei.android.launcher.settings")
                         || auth.equals("com.hihonor.android.launcher.settings")) {
                     content = method.invoke(who, args);
@@ -164,9 +168,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                             .resolveContentProvider(
                                     (String) auth, GET_META_DATA, BActivityThread.getUserId());
                     if (providerInfo == null) {
-                        
-                        return null;
+                        Slog.d(TAG, "getContentProvider space miss, host fallback auth="
+                                + auth);
+                        content = method.invoke(who, args);
+                        ContentProviderDelegate.update(content, (String) auth);
+                        return content;
                     }
+                    Slog.d(TAG, "getContentProvider space hit auth=" + auth
+                            + " pkg=" + providerInfo.packageName
+                            + " process=" + providerInfo.processName);
 
                     
                     IBinder providerBinder = null;
@@ -780,7 +790,14 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             MethodParameterUtils.replaceLastUid(args);
             String permission = (String) args[0];
             if (permission.equals(Manifest.permission.ACCOUNT_MANAGER)
-                    || permission.equals(Manifest.permission.SEND_SMS)) {
+                    || permission.equals(Manifest.permission.SEND_SMS)
+                    || permission.equals("android.permission.READ_DEVICE_CONFIG")
+                    || permission.equals("android.permission.WRITE_DEVICE_CONFIG")) {
+                // Device config reads/writes are answered from the
+                // space-local store in the settings provider stub,
+                // so the permission answer matches that surface.
+                Slog.d(TAG, "ActivityManager checkPermission: device config granted: "
+                        + permission);
                 return PackageManager.PERMISSION_GRANTED;
             }
             
