@@ -32,3 +32,6 @@ include ':Bcore'
 
 include ':probe'
 include ':credtest'
+include ':pine-core'
+include ':moduleapi'
+include ':modtest'

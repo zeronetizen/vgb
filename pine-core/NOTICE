@@ -1,0 +1,12 @@
+pine-core
+=========
+
+Vendored from the ZiTanIOI BlackBox fork, Bcore/pine-core directory,
+which carries canyie's Pine method replacement engine
+(top.canyie.pine). Licensed under the Apache License, Version 2.0;
+see the LICENSE file in this directory. Original author notices in
+the source files are retained unchanged.
+
+Local changes are limited to build configuration (build.gradle):
+compileSdk/minSdk aligned with this project, arm64-v8a only, and the
+CMake/NDK versions pinned to the ones CI installs. No source changes.

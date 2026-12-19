@@ -88,7 +88,8 @@ public class MainActivity extends Activity {
                     Log.i(TAG, "chunk " + (i / 3000) + " " + json.substring(i, Math.min(json.length(), i + 3000)));
                 }
                 Log.i(TAG, "done bytes=" + json.length());
-                status = "done: " + out.getAbsolutePath();
+                status = "done: " + out.getAbsolutePath()
+                        + " marker=" + moduleMarker();
             } catch (Exception e) {
                 Log.e(TAG, "dbg collect failed", e);
                 status = "failed: " + e.getClass().getSimpleName();
@@ -96,6 +97,11 @@ public class MainActivity extends Activity {
             final String s = status;
             runOnUiThread(() -> tv.setText(s));
         }).start();
+    }
+
+    /** Marker answer; a loaded module may change the value. */
+    public String moduleMarker() {
+        return "off";
     }
 
     private JSONObject collect() throws Exception {
@@ -192,6 +198,7 @@ public class MainActivity extends Activity {
     private JSONObject identitySection() throws Exception {
         JSONObject o = new JSONObject();
         put(o, "packageName", this::getPackageName);
+        put(o, "moduleMarker", this::moduleMarker);
         put(o, "uid", Process::myUid);
         put(o, "pid", Process::myPid);
         put(o, "processName", () -> {

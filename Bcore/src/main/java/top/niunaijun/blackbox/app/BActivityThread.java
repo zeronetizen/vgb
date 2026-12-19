@@ -430,6 +430,19 @@ public class BActivityThread extends IBActivityThread.Stub {
                     + packageName + ": " + t);
         }
 
+        // Module store entries for this guest load now: the guest
+        // class loader is ready and the guest application object has
+        // not been created yet, so entry callbacks are in place
+        // before any guest code runs. Failures stay inside the
+        // loader and never block the guest.
+        try {
+            top.niunaijun.blackbox.core.module.ModuleLoader.loadForGuest(
+                    packageName, processName,
+                    BRLoadedApk.get(loadedApk).getClassLoader());
+        } catch (Throwable t) {
+            Slog.w(TAG, "module pass failed for " + packageName + ": " + t);
+        }
+
         // Directory path answers flip to logical shapes now that file
         // redirection is live: ApplicationInfo fields plus the LoadedApk
         // directory files Context answers derive from. Actual file

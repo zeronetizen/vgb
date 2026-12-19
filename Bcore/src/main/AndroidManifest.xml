@@ -543,6 +543,12 @@
             android:process="@string/black_box_service_name"
             android:theme="@android:style/Theme.Material.Light" />
 
+        <activity
+            android:name="top.niunaijun.blackbox.core.module.ModuleStoreActivity"
+            android:exported="true"
+            android:process="@string/black_box_service_name"
+            android:theme="@android:style/Theme.Material.Light" />
+
         <service
             android:name="top.niunaijun.blackbox.proxy.ProxyVpnService"
             android:enabled="true"

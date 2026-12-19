@@ -32,6 +32,11 @@
                 app:summary="@string/disable_flag_secure_summary" />
 
         <Preference
+                android:key="module_store"
+                android:title="Module Store"
+                android:summary="Stored modules, scope and enable state" />
+
+        <Preference
                 android:key="send_logs"
                 android:title="Send Logs"
                 android:summary="Upload debug logs to developer" />

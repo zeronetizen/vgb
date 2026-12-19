@@ -1,0 +1,29 @@
+apply plugin: 'com.android.library'
+
+// Standard module entry interface shared by the body (Bcore) and by
+// module packages. Kept as its own small module so module packages
+// compile against the interface only, without the body engine.
+// At load time the body class loader supplies these classes, so the
+// body and the module always see the same copy.
+
+android {
+    namespace 'top.niunaijun.blackbox.moduleapi'
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        minSdk rootProject.ext.minSdk
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lintOptions {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

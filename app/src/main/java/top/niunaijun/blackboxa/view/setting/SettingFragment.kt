@@ -44,6 +44,7 @@ class SettingFragment : PreferenceFragmentCompat() {
             disableFlagSecurePreference
         }
 
+        initModuleStore()
         initSendLogs()
     }
 
@@ -86,6 +87,19 @@ class SettingFragment : PreferenceFragmentCompat() {
             return@setOnPreferenceChangeListener true
         }
     }
+    private fun initModuleStore() {
+        val preference: Preference = findPreference("module_store")!!
+        preference.setOnPreferenceClickListener {
+            val intent = android.content.Intent()
+            intent.setClassName(
+                requireContext().packageName,
+                "top.niunaijun.blackbox.core.module.ModuleStoreActivity"
+            )
+            startActivity(intent)
+            true
+        }
+    }
+
     private fun initSendLogs() {
         val sendLogsPreference: Preference? = findPreference("send_logs")
         sendLogsPreference?.setOnPreferenceClickListener {

@@ -1,0 +1,55 @@
+apply plugin: 'com.android.library'
+
+// Method replacement engine, vendored from the ZiTanIOI BlackBox fork
+// (Bcore/pine-core), itself derived from canyie's Pine. Apache-2.0;
+// see LICENSE and NOTICE in this directory. Adapted to this project's
+// toolchain: compileSdk 35, minSdk 26, arm64-v8a only.
+
+android {
+    namespace 'top.canyie.pine'
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        minSdk rootProject.ext.minSdk
+        consumerProguardFiles 'consumer-rules.pro'
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                cFlags '-Wall -Wextra -fvisibility=hidden -fvisibility-inlines-hidden'
+                cppFlags '-std=c++17 -fno-exceptions -fno-rtti'
+                arguments '-DANDROID_STL=c++_static'
+                abiFilters 'arm64-v8a'
+                targets 'pine'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+        ndkVersion = "29.0.13846066"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lintOptions {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

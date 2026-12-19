@@ -100,6 +100,8 @@ dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
   implementation 'com.google.android.material:material:1.3.0'
     implementation(project(":black-reflection"))
+    implementation project(':pine-core')
+    implementation project(':moduleapi')
     annotationProcessor(project(":compiler"))
     implementation 'androidx.appcompat:appcompat:1.2.0'
     implementation 'androidx.credentials:credentials:1.3.0'
