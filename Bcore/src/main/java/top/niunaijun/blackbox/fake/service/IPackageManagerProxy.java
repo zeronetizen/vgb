@@ -398,12 +398,25 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             // initiating/originating/installing packages all unknown.
             try {
                 Class<?> cls = Class.forName("android.content.pm.InstallSourceInfo");
-                java.lang.reflect.Constructor<?> ctor = cls.getDeclaredConstructor(
-                        String.class, String.class, String.class, String.class);
-                ctor.setAccessible(true);
-                Object info = ctor.newInstance(null, null, null, null);
-                Slog.d(TAG, "install source query -> all unknown (local install)");
-                return info;
+                // Constructor shape varies by release (a package-source int
+                // was added later); fill strings with null, ints with 0
+                // (unspecified), which matches the unknown-installer answer.
+                for (java.lang.reflect.Constructor<?> ctor : cls.getDeclaredConstructors()) {
+                    Class<?>[] types = ctor.getParameterTypes();
+                    Object[] initArgs = new Object[types.length];
+                    boolean supported = true;
+                    for (int i = 0; i < types.length; i++) {
+                        if (types[i] == String.class) initArgs[i] = null;
+                        else if (types[i] == int.class) initArgs[i] = 0;
+                        else { supported = false; break; }
+                    }
+                    if (!supported) continue;
+                    ctor.setAccessible(true);
+                    Object info = ctor.newInstance(initArgs);
+                    Slog.d(TAG, "install source query -> all unknown (local install)");
+                    return info;
+                }
+                throw new NoSuchMethodException("no supported InstallSourceInfo constructor");
             } catch (Throwable t) {
                 Slog.w(TAG, "install source answer unavailable: " + t);
                 return null;
