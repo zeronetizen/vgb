@@ -60,4 +60,40 @@ public class IUserManagerProxy extends BinderInvocationStub {
             return new ArrayList<>();
         }
     }
+
+    @ProxyMethod("isUserUnlocked")
+    public static class IsUserUnlocked extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            return true;
+        }
+    }
+
+    @ProxyMethod("isUserUnlockingOrUnlocked")
+    public static class IsUserUnlockingOrUnlocked extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            return true;
+        }
+    }
+
+    @ProxyMethod("isUserRunning")
+    public static class IsUserRunning extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            return true;
+        }
+    }
+
+    @ProxyMethod("getUserInfo")
+    public static class GetUserInfo extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            int userId = args != null && args.length > 0
+                    && args[0] instanceof Integer ? (Integer) args[0]
+                    : BActivityThread.getUserId();
+            return BRUserInfo.get()._new(userId, "User " + userId,
+                    userId == 0 ? BRUserInfo.get().FLAG_PRIMARY() : 0);
+        }
+    }
 }
