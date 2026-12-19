@@ -175,7 +175,7 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
             }
             case "LIST_config": {
                 String prefix = extras == null ? null
-                        : extras.getString("prefix");
+                        : extras.getString("_prefix");
                 if (prefix == null && name != null) {
                     prefix = name;
                 }
@@ -188,6 +188,7 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
                 // Framework readers look the map up under a fixed
                 // bundle key that varies by release; carry the same
                 // map under the known candidate keys.
+                answer.putSerializable("_flags", values);
                 answer.putSerializable("flags", values);
                 answer.putSerializable("values", values);
                 answer.putSerializable("config_list", values);
@@ -220,9 +221,9 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
             }
             case "SET_ALL_config": {
                 String prefix = extras == null ? null
-                        : extras.getString("prefix");
+                        : extras.getString("_prefix");
                 Object flags = extras == null ? null
-                        : extras.getSerializable("flags");
+                        : extras.getSerializable("_flags");
                 if (prefix != null) {
                     sConfigStore.keySet().removeIf(
                             key -> key.startsWith(prefix));
