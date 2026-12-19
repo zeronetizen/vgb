@@ -833,10 +833,10 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                 if (sibling.getAbsolutePath().equals(baseFile.getAbsolutePath())) {
                     continue;
                 }
-                PackageInfo info = BlackBoxCore.getPackageManager()
-                        .getPackageArchiveInfo(sibling.getAbsolutePath(), 0);
-                if (info == null || !packageName.equals(info.packageName)
-                        || info.splitNames == null || info.splitNames.length == 0) {
+                String[] split = PackageManagerCompat.splitInfo(sibling);
+                if (split == null || !packageName.equals(split[0])) {
+                    Slog.d(TAG, "sibling not a split of " + packageName
+                            + ": " + sibling.getName());
                     continue;
                 }
                 if (!splitDir.exists()) {
@@ -851,7 +851,7 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                 } catch (Throwable ignored) {
                 }
                 Slog.d(TAG, "split registered pkg=" + packageName
-                        + " split=" + info.splitNames[0] + " file=" + target.getName());
+                        + " split=" + split[1] + " file=" + target.getName());
             }
         } catch (Throwable t) {
             Slog.w(TAG, "split copy failed pkg=" + packageName + ": " + t);

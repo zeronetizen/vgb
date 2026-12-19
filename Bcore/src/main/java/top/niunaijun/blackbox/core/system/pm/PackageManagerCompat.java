@@ -45,6 +45,35 @@ public class PackageManagerCompat {
      * there that parses as a split of this package is listed in
      * splitSourceDirs with its split name, matching native answers.
      */
+    /**
+     * Identify a split file: returns {packageName, splitName} or null.
+     * Archive info answers null for some split shapes, so fall back to
+     * the package parser used for base registration.
+     */
+    public static String[] splitInfo(java.io.File file) {
+        try {
+            PackageInfo info = BlackBoxCore.getPackageManager()
+                    .getPackageArchiveInfo(file.getAbsolutePath(), 0);
+            if (info != null && info.splitNames != null && info.splitNames.length > 0) {
+                return new String[]{info.packageName, info.splitNames[0]};
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            PackageParser parser =
+                    top.niunaijun.blackbox.utils.compat.PackageParserCompat.createParser(file);
+            PackageParser.Package parsed =
+                    top.niunaijun.blackbox.utils.compat.PackageParserCompat
+                            .parsePackage(parser, file, 0);
+            if (parsed != null && parsed.splitNames != null
+                    && parsed.splitNames.length > 0) {
+                return new String[]{parsed.packageName, parsed.splitNames[0]};
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     static void fillSplitFields(ApplicationInfo ai, String packageName) {
         try {
             java.io.File splitDir = BEnvironment.getAppSplitDir(packageName);
@@ -62,12 +91,10 @@ public class PackageManagerCompat {
                 java.util.Arrays.sort(files,
                         java.util.Comparator.comparing(java.io.File::getName));
                 for (java.io.File file : files) {
-                    PackageInfo info = BlackBoxCore.getPackageManager()
-                            .getPackageArchiveInfo(file.getAbsolutePath(), 0);
-                    if (info != null && packageName.equals(info.packageName)
-                            && info.splitNames != null && info.splitNames.length > 0) {
+                    String[] split = splitInfo(file);
+                    if (split != null && packageName.equals(split[0])) {
                         dirs.add(file.getAbsolutePath());
-                        names.add(info.splitNames[0]);
+                        names.add(split[1]);
                     }
                 }
                 cached = new String[][]{

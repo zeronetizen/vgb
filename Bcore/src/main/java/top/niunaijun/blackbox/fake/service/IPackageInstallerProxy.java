@@ -180,6 +180,28 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
         intent.putExtra(PackageInstaller.EXTRA_PACKAGE_NAME, packageName);
         intent.putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, message);
         intent.putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId);
+        // The result receiver lives in the guest process. Sending through
+        // the system intent sender would deliver to the host copy of the
+        // guest package, so when the target intent can be read back from
+        // the sender, deliver it through the guest broadcast path instead.
+        Intent target = extractTargetIntent(sender);
+        if (target != null) {
+            try {
+                Intent deliver = new Intent(target);
+                deliver.putExtras(intent);
+                android.app.Application app =
+                        top.niunaijun.blackbox.app.BActivityThread.getApplication();
+                if (app != null) {
+                    app.sendBroadcast(deliver);
+                    Slog.d(TAG, "result delivered in space status=" + status
+                            + " pkg=" + packageName + " session=" + sessionId
+                            + " action=" + deliver.getAction());
+                    return;
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "space result delivery failed: " + t);
+            }
+        }
         try {
             sender.sendIntent(BlackBoxCore.getContext(), 0, intent, null, null);
             Slog.d(TAG, "result sent status=" + status + " pkg=" + packageName
@@ -187,6 +209,49 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
         } catch (Throwable t) {
             Slog.w(TAG, "result send failed status=" + status + " pkg=" + packageName + ": " + t);
         }
+    }
+
+    private static Intent extractTargetIntent(Object holder) {
+        if (holder == null) {
+            return null;
+        }
+        if (holder instanceof Intent) {
+            return (Intent) holder;
+        }
+        Class<?> type = holder.getClass();
+        StringBuilder shape = new StringBuilder();
+        while (type != null && type != Object.class) {
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                shape.append(' ').append(field.getName())
+                        .append(':').append(field.getType().getSimpleName());
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(holder);
+                    if (value instanceof Intent) {
+                        Slog.d(TAG, "result target intent via " + field.getName()
+                                + " shape:" + shape);
+                        return (Intent) value;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            type = type.getSuperclass();
+        }
+        Slog.d(TAG, "result target intent not found shape:" + shape);
+        // PendingIntent keeps its intent behind a hidden accessor on some
+        // versions; try the common shapes before giving up.
+        for (String methodName : new String[]{"getIntent", "getBaseIntent"}) {
+            try {
+                Method m = holder.getClass().getDeclaredMethod(methodName);
+                m.setAccessible(true);
+                Object value = m.invoke(holder);
+                if (value instanceof Intent) {
+                    return (Intent) value;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
     }
 
     private static boolean isSpacePackage(String packageName) {
