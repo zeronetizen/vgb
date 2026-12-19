@@ -199,17 +199,15 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
     @Override
     public AuthenticatorDescription[] getAuthenticatorTypes(int userId) throws RemoteException {
-        
-        BUserAccounts userAccounts = getUserAccounts(userId);
+        // Standard semantics: every registered authenticator type is listed,
+        // whether or not an account of that type exists yet.
         List<AuthenticatorDescription> authenticatorDescriptions = new ArrayList<>();
-        synchronized (userAccounts.lock) {
-            for (BAccount account : userAccounts.accounts) {
-                AuthenticatorInfo authenticatorInfo = mAuthenticatorCache.authenticators.get(account.account.type);
-                if (authenticatorInfo != null) {
-                    authenticatorDescriptions.add(authenticatorInfo.desc);
-                }
+        for (AuthenticatorInfo authenticatorInfo : mAuthenticatorCache.authenticators.values()) {
+            if (authenticatorInfo != null && authenticatorInfo.desc != null) {
+                authenticatorDescriptions.add(authenticatorInfo.desc);
             }
         }
+        Slog.d(TAG, "dbg account types user=" + userId + " count=" + authenticatorDescriptions.size());
         return authenticatorDescriptions.toArray(new AuthenticatorDescription[]{});
     }
 
@@ -1376,9 +1374,8 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     public void loadAuthenticatorCache(String packageName) {
         mAuthenticatorCache.authenticators.clear();
         Intent intent = new Intent(AccountManager.ACTION_AUTHENTICATOR_INTENT);
-        if (packageName != null) {
-            intent.setPackage(packageName);
-        }
+        // The cache is rebuilt as a whole; filtering to one package here
+        // would drop every other registered authenticator.
         generateServicesMap(
                 mPms.queryIntentServices(intent, PackageManager.GET_META_DATA, BUserHandle.USER_ALL),
                 mAuthenticatorCache.authenticators, new RegisteredServicesParser());

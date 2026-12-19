@@ -142,7 +142,6 @@ public class HookManager {
             // no synthetic service or account answers are injected here.
             addInjector(new LevelDbProxy());
             addInjector(new DeviceIdProxy());
-            addInjector(new AuthenticationProxy());
             addInjector(new AndroidIdProxy());
             addInjector(new AudioPermissionProxy());
             addInjector(new ILocationManagerProxy());
