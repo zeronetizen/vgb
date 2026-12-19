@@ -37,6 +37,59 @@ import top.niunaijun.blackbox.utils.compat.BuildCompat;
 @SuppressLint({"SdCardPath", "NewApi"})
 public class PackageManagerCompat {
 
+    private static final java.util.Map<String, String[][]> sSplitCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Split fields come from the space app split directory: every file
+     * there that parses as a split of this package is listed in
+     * splitSourceDirs with its split name, matching native answers.
+     */
+    static void fillSplitFields(ApplicationInfo ai, String packageName) {
+        try {
+            java.io.File splitDir = BEnvironment.getAppSplitDir(packageName);
+            java.io.File[] files = splitDir.listFiles((dir, name) -> name.endsWith(".apk"));
+            if (files == null || files.length == 0) {
+                ai.splitSourceDirs = null;
+                ai.splitNames = null;
+                return;
+            }
+            String cacheKey = packageName + "@" + splitDir.lastModified() + ":" + files.length;
+            String[][] cached = sSplitCache.get(cacheKey);
+            if (cached == null) {
+                java.util.List<String> dirs = new java.util.ArrayList<>();
+                java.util.List<String> names = new java.util.ArrayList<>();
+                java.util.Arrays.sort(files,
+                        java.util.Comparator.comparing(java.io.File::getName));
+                for (java.io.File file : files) {
+                    PackageInfo info = BlackBoxCore.getPackageManager()
+                            .getPackageArchiveInfo(file.getAbsolutePath(), 0);
+                    if (info != null && packageName.equals(info.packageName)
+                            && info.splitNames != null && info.splitNames.length > 0) {
+                        dirs.add(file.getAbsolutePath());
+                        names.add(info.splitNames[0]);
+                    }
+                }
+                cached = new String[][]{
+                        dirs.toArray(new String[0]), names.toArray(new String[0])};
+                sSplitCache.clear();
+                sSplitCache.put(cacheKey, cached);
+            }
+            ai.splitSourceDirs = cached[0].length == 0 ? null : cached[0].clone();
+            ai.splitNames = cached[1].length == 0 ? null : cached[1].clone();
+            try {
+                java.lang.reflect.Field publicSplits =
+                        ApplicationInfo.class.getField("publicSplitSourceDirs");
+                publicSplits.set(ai, ai.splitSourceDirs == null
+                        ? null : ai.splitSourceDirs.clone());
+            } catch (Throwable ignored) {
+            }
+        } catch (Throwable t) {
+            ai.splitSourceDirs = null;
+            ai.splitNames = null;
+        }
+    }
+
     public static PackageInfo generatePackageInfo(BPackageSettings ps, int flags, BPackageUserState state, int userId) {
         if (ps == null) {
             return null;
@@ -305,6 +358,7 @@ public class PackageManagerCompat {
         ai.publicSourceDir = sourceDir;
         ai.sourceDir = sourceDir;
         ai.uid = p.mExtras.appId;
+        fillSplitFields(ai, p.packageName);
 
 
         if (BuildCompat.isL()) {

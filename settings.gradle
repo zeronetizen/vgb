@@ -35,3 +35,7 @@ include ':credtest'
 include ':pine-core'
 include ':moduleapi'
 include ':modtest'
+
+include ':tinyapp'
+include ':tinyfeature'
+include ':installtest'

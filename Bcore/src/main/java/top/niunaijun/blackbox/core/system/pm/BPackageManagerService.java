@@ -790,6 +790,7 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             if (i < 0) {
                 return result.installError("install apk error.");
             }
+            copySiblingSplits(apkFile, aPackage.packageName);
             synchronized (mPackages) {
                 bPackageSettings.setInstalled(true, userId);
                 bPackageSettings.save();
@@ -808,6 +809,53 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             Slog.d(TAG, "install finish: " + (System.currentTimeMillis() - l) + "ms");
         }
         return result;
+    }
+
+    /**
+     * Split packages arrive next to the base file (an installer session
+     * staging directory holds base and splits together). Copy every
+     * sibling file that parses as a split of the same package into the
+     * space app split directory, and pull native libraries out of them
+     * the same way the base file is handled.
+     */
+    private void copySiblingSplits(File baseFile, String packageName) {
+        try {
+            File parent = baseFile.getParentFile();
+            if (parent == null) {
+                return;
+            }
+            File[] siblings = parent.listFiles((dir, name) -> name.endsWith(".apk"));
+            if (siblings == null || siblings.length <= 1) {
+                return;
+            }
+            File splitDir = BEnvironment.getAppSplitDir(packageName);
+            for (File sibling : siblings) {
+                if (sibling.getAbsolutePath().equals(baseFile.getAbsolutePath())) {
+                    continue;
+                }
+                PackageInfo info = BlackBoxCore.getPackageManager()
+                        .getPackageArchiveInfo(sibling.getAbsolutePath(), 0);
+                if (info == null || !packageName.equals(info.packageName)
+                        || info.splitNames == null || info.splitNames.length == 0) {
+                    continue;
+                }
+                if (!splitDir.exists()) {
+                    splitDir.mkdirs();
+                }
+                File target = new File(splitDir, sibling.getName());
+                FileUtils.copyFile(sibling, target);
+                target.setReadOnly();
+                try {
+                    top.niunaijun.blackbox.utils.NativeUtils.copyNativeLib(
+                            target, BEnvironment.getAppLibDir(packageName));
+                } catch (Throwable ignored) {
+                }
+                Slog.d(TAG, "split registered pkg=" + packageName
+                        + " split=" + info.splitNames[0] + " file=" + target.getName());
+            }
+        } catch (Throwable t) {
+            Slog.w(TAG, "split copy failed pkg=" + packageName + ": " + t);
+        }
     }
 
     private PackageParser.Package parserApk(String file) {

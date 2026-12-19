@@ -319,6 +319,64 @@ public class MainActivity extends Activity {
                     getPackageManager()) != null);
             return r;
         });
+        put(o, "imageChain", () -> {
+            JSONObject r = new JSONObject();
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
+                    new java.net.URL("https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png")
+                            .openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("User-Agent", "probe-image-check");
+            r.put("httpCode", conn.getResponseCode());
+            r.put("contentType", String.valueOf(conn.getContentType()));
+            java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = conn.getInputStream()) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    data.write(buf, 0, n);
+                }
+            }
+            byte[] bytes = data.toByteArray();
+            r.put("bytes", bytes.length);
+            android.graphics.Bitmap bitmap =
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            r.put("decoded", bitmap != null);
+            if (bitmap != null) {
+                r.put("width", bitmap.getWidth());
+                r.put("height", bitmap.getHeight());
+                final android.widget.ImageView[] holder = new android.widget.ImageView[1];
+                java.util.concurrent.CountDownLatch latch =
+                        new java.util.concurrent.CountDownLatch(1);
+                runOnUiThread(() -> {
+                    android.widget.ImageView view = new android.widget.ImageView(this);
+                    view.setImageBitmap(bitmap);
+                    view.measure(
+                            android.view.View.MeasureSpec.makeMeasureSpec(200,
+                                    android.view.View.MeasureSpec.EXACTLY),
+                            android.view.View.MeasureSpec.makeMeasureSpec(200,
+                                    android.view.View.MeasureSpec.EXACTLY));
+                    view.layout(0, 0, 200, 200);
+                    holder[0] = view;
+                    latch.countDown();
+                });
+                latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                r.put("imageViewDrawable", holder[0] != null
+                        && holder[0].getDrawable() != null);
+                r.put("imageViewIntrinsic", holder[0] == null
+                        || holder[0].getDrawable() == null ? -1
+                        : holder[0].getDrawable().getIntrinsicWidth());
+            }
+            java.io.File cacheFile = new java.io.File(getCacheDir(), "image-check.png");
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
+                fos.write(bytes);
+            }
+            r.put("cacheRoundTrip", cacheFile.length() == bytes.length);
+            r.put("resourceDrawable", getResources().getDrawable(
+                    android.R.drawable.ic_dialog_info, getTheme()) != null);
+            Log.d(TAG, "dbg imageChain " + r);
+            return r;
+        });
         put(o, "accountTypes", () -> {
             AccountManager am = AccountManager.get(this);
             JSONArray arr = new JSONArray();

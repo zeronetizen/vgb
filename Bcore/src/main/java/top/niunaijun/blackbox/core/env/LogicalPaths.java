@@ -109,6 +109,22 @@ public class LogicalPaths {
         ai.sourceDir = toLogical(ai.sourceDir, pkg, userId);
         ai.publicSourceDir = toLogical(ai.publicSourceDir, pkg, userId);
         ai.nativeLibraryDir = toLogical(ai.nativeLibraryDir, pkg, userId);
+        if (ai.splitSourceDirs != null) {
+            for (int i = 0; i < ai.splitSourceDirs.length; i++) {
+                ai.splitSourceDirs[i] = toLogical(ai.splitSourceDirs[i], pkg, userId);
+            }
+        }
+        try {
+            java.lang.reflect.Field publicSplits =
+                    ApplicationInfo.class.getField("publicSplitSourceDirs");
+            String[] values = (String[]) publicSplits.get(ai);
+            if (values != null) {
+                for (int i = 0; i < values.length; i++) {
+                    values[i] = toLogical(values[i], pkg, userId);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             ai.deviceProtectedDataDir = toLogical(ai.deviceProtectedDataDir, pkg, userId);
             try {

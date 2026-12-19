@@ -33,7 +33,13 @@ jobs:
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          ./gradlew :app:assembleDebug :probe:assembleDebug :credtest:assembleDebug :modtest:assembleDebug --stacktrace 2>&1 | tee build.log
+          ./gradlew :tinyapp:assembleDebug --stacktrace 2>&1 | tee build.log
+          mkdir -p installtest/src/main/assets
+          cp tinyapp/build/outputs/apk/debug/tinyapp-debug.apk installtest/src/main/assets/tiny.apk
+          FEATURE=$(find tinyfeature/build/outputs/apk -name '*.apk' | head -n 1)
+          echo "feature apk: $FEATURE"
+          cp "$FEATURE" installtest/src/main/assets/tiny-feature.apk
+          ./gradlew :app:assembleDebug :probe:assembleDebug :credtest:assembleDebug :modtest:assembleDebug :installtest:assembleDebug --stacktrace 2>&1 | tee -a build.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -54,8 +60,11 @@ jobs:
           cp "$CREDTEST" credtest-debug.apk
           MODTEST=$(ls modtest/build/outputs/apk/debug/*.apk | head -n 1)
           cp "$MODTEST" modtest-debug.apk
+          INSTALLTEST=$(ls installtest/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$INSTALLTEST" installtest-debug.apk
+          cp tinyapp/build/outputs/apk/debug/tinyapp-debug.apk tiny-debug.apk
           gh release delete ci-latest --yes --cleanup-tag || true
-          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk \
+          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk installtest-debug.apk tiny-debug.apk \
             --title "CI latest ($GITHUB_SHA)" \
             --notes "Automated debug build from $GITHUB_SHA"
 
