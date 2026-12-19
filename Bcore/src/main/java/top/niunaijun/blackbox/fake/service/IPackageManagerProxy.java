@@ -340,6 +340,19 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
     }
 
+    @ProxyMethod("getPackageInstaller")
+    public static class GetPackageInstaller extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Object installer = method.invoke(who, args);
+            Slog.d(TAG, "getPackageInstaller base=" + installer);
+            if (installer == null) {
+                return null;
+            }
+            return new IPackageInstallerProxy(installer).proxy();
+        }
+    }
+
     @ProxyMethod("canRequestPackageInstalls")
     public static class CanRequestPackageInstalls extends MethodHook {
         @Override
