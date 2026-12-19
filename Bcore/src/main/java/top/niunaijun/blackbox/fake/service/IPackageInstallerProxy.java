@@ -726,7 +726,7 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
             if (packageName == null && !strings.isEmpty()) {
                 packageName = strings.get(0);
             }
-            Slog.d(TAG, "uninstall args=" + strings + " pkg=" + packageName + " user=" + userId
+            Slog.d(TAG, "uninstall method=" + method + " args=" + strings + " pkg=" + packageName + " user=" + userId
                     + " inSpace=" + isSpacePackage(packageName));
             if (packageName != null && isSpacePackage(packageName)) {
                 final String target = packageName;
