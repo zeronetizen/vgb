@@ -150,6 +150,8 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
                 addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED);
                 addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN);
                 addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED);
+                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING);
             } catch (Exception e) {
                 Slog.w(TAG, "Could not add capabilities: " + e.getMessage());
             }
@@ -339,8 +341,12 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
                         try {
                             Method addCapabilityMethod = result.getClass().getMethod("addCapability", int.class);
                             addCapabilityMethod.setAccessible(true);
-                            addCapabilityMethod.invoke(result, 12); 
-                            addCapabilityMethod.invoke(result, 16); 
+                            addCapabilityMethod.invoke(result, 12);
+                            addCapabilityMethod.invoke(result, 16);
+                            addCapabilityMethod.invoke(result,
+                                    android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+                            addCapabilityMethod.invoke(result,
+                                    android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING); 
                         } catch (Exception e) {
                              
                             e.printStackTrace();
