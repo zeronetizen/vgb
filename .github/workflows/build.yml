@@ -32,7 +32,7 @@ jobs:
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :app:assembleDebug :probe:assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -47,7 +47,9 @@ jobs:
         run: |
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
           cp "$APK" app-debug.apk
+          PROBE=$(ls probe/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$PROBE" probe-debug.apk
           gh release delete ci-latest --yes --cleanup-tag || true
-          gh release create ci-latest app-debug.apk \
+          gh release create ci-latest app-debug.apk probe-debug.apk \
             --title "CI latest ($GITHUB_SHA)" \
             --notes "Automated debug build from $GITHUB_SHA"

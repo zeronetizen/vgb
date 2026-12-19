@@ -1,0 +1,400 @@
+package top.niunaijun.blackbox.probe;
+
+import android.accounts.AccountManager;
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.KeyguardManager;
+import android.app.NotificationManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
+import android.location.LocationManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Process;
+import android.provider.Settings;
+import android.telephony.TelephonyManager;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/** Device info report: collects standard public API answers into probe.json. */
+public class MainActivity extends Activity {
+    private static final String TAG = "ProbeResult";
+
+    private interface Getter { Object get() throws Exception; }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        TextView tv = new TextView(this);
+        tv.setText("collecting...");
+        setContentView(tv);
+        new Thread(() -> {
+            String status;
+            try {
+                Log.d(TAG, "dbg collect start pkg=" + getPackageName());
+                JSONObject root = collect();
+                String json = root.toString(2);
+                File out = new File(getFilesDir(), "probe.json");
+                try (FileOutputStream fos = new FileOutputStream(out)) {
+                    fos.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+                Log.d(TAG, "dbg collect wrote " + out.getAbsolutePath() + " bytes=" + json.length());
+                // Log in chunks so the full report can be read back from logcat.
+                for (int i = 0; i < json.length(); i += 3000) {
+                    Log.i(TAG, "chunk " + (i / 3000) + " " + json.substring(i, Math.min(json.length(), i + 3000)));
+                }
+                Log.i(TAG, "done bytes=" + json.length());
+                status = "done: " + out.getAbsolutePath();
+            } catch (Exception e) {
+                Log.e(TAG, "dbg collect failed", e);
+                status = "failed: " + e.getClass().getSimpleName();
+            }
+            final String s = status;
+            runOnUiThread(() -> tv.setText(s));
+        }).start();
+    }
+
+    private JSONObject collect() throws Exception {
+        JSONObject root = new JSONObject();
+        root.put("build", buildSection());
+        root.put("props", propsSection());
+        root.put("identity", identitySection());
+        root.put("services", servicesSection());
+        root.put("files", filesSection());
+        return root;
+    }
+
+    private void put(JSONObject o, String key, Getter g) {
+        try {
+            Object v = g.get();
+            o.put(key, v == null ? JSONObject.NULL : v);
+        } catch (Exception e) {
+            try { o.put(key, "error:" + e.getClass().getSimpleName()); } catch (Exception ignored) {}
+        }
+    }
+
+    private JSONObject buildSection() throws Exception {
+        JSONObject o = new JSONObject();
+        put(o, "BRAND", () -> Build.BRAND);
+        put(o, "MODEL", () -> Build.MODEL);
+        put(o, "DEVICE", () -> Build.DEVICE);
+        put(o, "PRODUCT", () -> Build.PRODUCT);
+        put(o, "MANUFACTURER", () -> Build.MANUFACTURER);
+        put(o, "FINGERPRINT", () -> Build.FINGERPRINT);
+        put(o, "TAGS", () -> Build.TAGS);
+        put(o, "TYPE", () -> Build.TYPE);
+        put(o, "SDK_INT", () -> Build.VERSION.SDK_INT);
+        put(o, "RELEASE", () -> Build.VERSION.RELEASE);
+        put(o, "SECURITY_PATCH", () -> Build.VERSION.SECURITY_PATCH);
+        put(o, "SUPPORTED_ABIS", () -> new JSONArray(Arrays.asList(Build.SUPPORTED_ABIS)));
+        put(o, "HARDWARE", () -> Build.HARDWARE);
+        put(o, "BOARD", () -> Build.BOARD);
+        put(o, "BOOTLOADER", () -> Build.BOOTLOADER);
+        put(o, "ID", () -> Build.ID);
+        put(o, "DISPLAY", () -> Build.DISPLAY);
+        put(o, "TIME", () -> Build.TIME);
+        return o;
+    }
+
+    private String sysProp(String key) {
+        try {
+            Class<?> c = Class.forName("android.os.SystemProperties");
+            Method m = c.getMethod("get", String.class);
+            Object v = m.invoke(null, key);
+            return v == null || ((String) v).isEmpty() ? null : (String) v;
+        } catch (Exception e) {
+            return "error:" + e.getClass().getSimpleName();
+        }
+    }
+
+    private JSONObject propsSection() throws Exception {
+        String[] keys = {
+            "ro.build.fingerprint", "ro.build.id", "ro.build.display.id", "ro.build.type",
+            "ro.build.tags", "ro.build.version.sdk", "ro.build.version.release",
+            "ro.build.version.security_patch", "ro.build.date.utc",
+            "ro.product.brand", "ro.product.model", "ro.product.device", "ro.product.name",
+            "ro.product.manufacturer", "ro.product.board", "ro.product.cpu.abi",
+            "ro.product.cpu.abilist", "ro.hardware", "ro.boot.hardware",
+            "ro.boot.verifiedbootstate", "ro.boot.flash.locked", "ro.boot.vbmeta.device_state",
+            "ro.serialno", "ro.boot.serialno"
+        };
+        JSONObject o = new JSONObject();
+        for (String k : keys) {
+            String v = sysProp(k);
+            // Serial-like values: only presence and length.
+            if (k.contains("serialno") && v != null && !v.startsWith("error:")) {
+                o.put(k, "present:len=" + v.length());
+            } else {
+                o.put(k, v == null ? JSONObject.NULL : v);
+            }
+        }
+        return o;
+    }
+
+    private JSONObject identitySection() throws Exception {
+        JSONObject o = new JSONObject();
+        put(o, "packageName", this::getPackageName);
+        put(o, "uid", Process::myUid);
+        put(o, "pid", Process::myPid);
+        put(o, "processName", () -> {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            for (ActivityManager.RunningAppProcessInfo p : am.getRunningAppProcesses()) {
+                if (p.pid == Process.myPid()) return p.processName;
+            }
+            return null;
+        });
+        put(o, "cmdline", () -> readFirstLine("/proc/self/cmdline").replace('\0', ' ').trim());
+        put(o, "installer", () -> getPackageManager().getInstallerPackageName(getPackageName()));
+        ApplicationInfo ai = getApplicationInfo();
+        put(o, "sourceDir", () -> ai.sourceDir);
+        put(o, "dataDir", () -> ai.dataDir);
+        put(o, "nativeLibraryDir", () -> ai.nativeLibraryDir);
+        put(o, "targetSdk", () -> ai.targetSdkVersion);
+        put(o, "minSdk", () -> ai.minSdkVersion);
+        return o;
+    }
+
+    private JSONObject packageSummary(String pkg) {
+        JSONObject o = new JSONObject();
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+            o.put("present", true);
+            o.put("versionName", pi.versionName == null ? JSONObject.NULL : pi.versionName);
+            o.put("versionCode", pi.getLongVersionCode());
+            Signature[] sigs = pi.signingInfo == null ? null : pi.signingInfo.getApkContentsSigners();
+            if (sigs != null && sigs.length > 0) {
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(sigs[0].toByteArray());
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < 8; i++) sb.append(String.format("%02x", digest[i]));
+                o.put("signerSha256Prefix", sb.toString());
+            } else {
+                o.put("signerSha256Prefix", JSONObject.NULL);
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            try { o.put("present", false); } catch (Exception ignored) {}
+        } catch (Exception e) {
+            try { o.put("present", "error:" + e.getClass().getSimpleName()); } catch (Exception ignored) {}
+        }
+        return o;
+    }
+
+    private JSONObject servicesSection() throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("ownPackage", packageSummary(getPackageName()));
+        o.put("gmsPackage", packageSummary("com.google.android.gms"));
+        put(o, "accountTypes", () -> {
+            AccountManager am = AccountManager.get(this);
+            JSONArray arr = new JSONArray();
+            for (android.accounts.AuthenticatorDescription d : am.getAuthenticatorTypes()) arr.put(d.type);
+            return arr;
+        });
+        JSONObject tel = new JSONObject();
+        TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+        put(tel, "networkOperatorName", tm::getNetworkOperatorName);
+        put(tel, "networkOperator", tm::getNetworkOperator);
+        put(tel, "simState", tm::getSimState);
+        put(tel, "phoneType", tm::getPhoneType);
+        put(tel, "simOperatorName", tm::getSimOperatorName);
+        o.put("telephony", tel);
+        JSONObject wifi = new JSONObject();
+        put(wifi, "connection", () -> {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            WifiInfo info = wm.getConnectionInfo();
+            JSONObject w = new JSONObject();
+            w.put("ssidPresent", info != null && info.getSSID() != null && !"<unknown ssid>".equals(info.getSSID()));
+            w.put("rssi", info == null ? JSONObject.NULL : info.getRssi());
+            w.put("linkSpeed", info == null ? JSONObject.NULL : info.getLinkSpeed());
+            w.put("wifiEnabled", wm.isWifiEnabled());
+            return w;
+        });
+        o.put("wifi", wifi);
+        put(o, "locationProviders", () -> {
+            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            return new JSONArray(lm.getAllProviders());
+        });
+        put(o, "sensorTypes", () -> {
+            SensorManager sm = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            JSONArray arr = new JSONArray();
+            for (Sensor s : sm.getSensorList(Sensor.TYPE_ALL)) arr.put(s.getType());
+            return arr;
+        });
+        JSONObject notif = new JSONObject();
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        put(notif, "areNotificationsEnabled", nm::areNotificationsEnabled);
+        put(notif, "channelCount", () -> nm.getNotificationChannels().size());
+        put(notif, "importance", nm::getImportance);
+        o.put("notifications", notif);
+        put(o, "clipboardReadable", () -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            ClipData cd = cm.getPrimaryClip();
+            return cd != null && cd.getItemCount() > 0;
+        });
+        JSONObject settings = new JSONObject();
+        put(settings, "androidId", () -> {
+            String id = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+            return id == null ? "empty" : "present:len=" + id.length();
+        });
+        put(settings, "globalAdbEnabled", () -> Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, -1));
+        put(settings, "globalDevelopmentSettings", () -> Settings.Global.getInt(getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, -1));
+        put(settings, "globalDeviceName", () -> Settings.Global.getString(getContentResolver(), Settings.Global.DEVICE_NAME));
+        o.put("settings", settings);
+        JSONObject display = new JSONObject();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        put(display, "widthPixels", () -> dm.widthPixels);
+        put(display, "heightPixels", () -> dm.heightPixels);
+        put(display, "densityDpi", () -> dm.densityDpi);
+        put(display, "density", () -> (double) dm.density);
+        o.put("display", display);
+        put(o, "locale", () -> Locale.getDefault().toLanguageTag());
+        put(o, "timeZone", () -> TimeZone.getDefault().getID());
+        JSONObject conn = new JSONObject();
+        put(conn, "transports", () -> {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network n = cm.getActiveNetwork();
+            if (n == null) return "none";
+            NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+            if (caps == null) return "unknown";
+            JSONArray arr = new JSONArray();
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) arr.put("wifi");
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) arr.put("cellular");
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) arr.put("ethernet");
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) arr.put("vpn");
+            return arr;
+        });
+        o.put("connectivity", conn);
+        JSONObject battery = new JSONObject();
+        put(battery, "level", () -> {
+            Intent i = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return null;
+            int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            return scale > 0 ? level * 100 / scale : level;
+        });
+        put(battery, "status", () -> {
+            Intent i = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            return i == null ? null : i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        });
+        o.put("battery", battery);
+        JSONObject lock = new JSONObject();
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        put(lock, "isKeyguardLocked", km::isKeyguardLocked);
+        put(lock, "isDeviceSecure", km::isDeviceSecure);
+        o.put("keyguard", lock);
+        put(o, "biometric", () -> {
+            if (Build.VERSION.SDK_INT < 29) return "unavailable:sdk<29";
+            Object bm = getSystemService("biometric");
+            if (bm == null) return "unavailable:no-service";
+            Method m = bm.getClass().getMethod("canAuthenticate", int.class);
+            Object r = m.invoke(bm, 0x000F /* BIOMETRIC_STRONG | DEVICE_CREDENTIAL approx */);
+            return String.valueOf(r);
+        });
+        put(o, "credentialManager", () -> {
+            if (Build.VERSION.SDK_INT < 34) return "unavailable:sdk<34";
+            Object cm = getSystemService("credential");
+            return cm == null ? "unavailable:no-service" : "present:" + cm.getClass().getSimpleName();
+        });
+        put(o, "keyStore", () -> {
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            String alias = "probe_test_key";
+            try {
+                KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", "AndroidKeyStore");
+                android.security.keystore.KeyGenParameterSpec spec =
+                    new android.security.keystore.KeyGenParameterSpec.Builder(alias,
+                        android.security.keystore.KeyProperties.PURPOSE_SIGN)
+                        .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+                        .setDigests(android.security.keystore.KeyProperties.DIGEST_SHA256)
+                        .build();
+                kpg.initialize(spec);
+                kpg.generateKeyPair();
+                boolean exists = ks.containsAlias(alias);
+                ks.deleteEntry(alias);
+                return "ok:EC:exists=" + exists;
+            } catch (Exception e) {
+                try { if (ks.containsAlias(alias)) ks.deleteEntry(alias); } catch (Exception ignored) {}
+                return "error:" + e.getClass().getSimpleName();
+            }
+        });
+        return o;
+    }
+
+    private String readFirstLine(String path) throws Exception {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(path), StandardCharsets.UTF_8))) {
+            String line = br.readLine();
+            return line == null ? "" : line;
+        }
+    }
+
+    private JSONObject filesSection() throws Exception {
+        JSONObject o = new JSONObject();
+        put(o, "procStatusUid", () -> {
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream("/proc/self/status"), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) if (line.startsWith("Uid:")) return line.trim();
+            }
+            return null;
+        });
+        put(o, "procStatusGid", () -> {
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream("/proc/self/status"), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) if (line.startsWith("Gid:")) return line.trim();
+            }
+            return null;
+        });
+        put(o, "mountinfoLines", () -> {
+            int n = 0;
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream("/proc/self/mountinfo"), StandardCharsets.UTF_8))) {
+                while (br.readLine() != null) n++;
+            }
+            return n;
+        });
+        put(o, "externalStorageDir", () -> Environment.getExternalStorageDirectory().getAbsolutePath());
+        put(o, "externalStorageState", Environment::getExternalStorageState);
+        put(o, "externalFilesDir", () -> {
+            File f = getExternalFilesDir(null);
+            return f == null ? null : f.getAbsolutePath();
+        });
+        put(o, "externalFilesWritable", () -> {
+            File f = getExternalFilesDir(null);
+            return f != null && f.canWrite();
+        });
+        put(o, "filesDir", () -> getFilesDir().getAbsolutePath());
+        return o;
+    }
+}
