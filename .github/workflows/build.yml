@@ -33,7 +33,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          ./gradlew :tinyapp:assembleDebug --stacktrace 2>&1 | tee build.log
+          ./gradlew :tinyapp:assembleDebug :tinyfeature:assembleDebug --stacktrace 2>&1 | tee build.log
           mkdir -p installtest/src/main/assets
           cp tinyapp/build/outputs/apk/debug/tinyapp-debug.apk installtest/src/main/assets/tiny.apk
           FEATURE=$(find tinyfeature/build/outputs/apk -name '*.apk' | head -n 1)
