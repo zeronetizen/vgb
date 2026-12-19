@@ -60,6 +60,24 @@ public class PackageManagerCompat {
         } catch (Throwable ignored) {
         }
         try {
+            java.lang.reflect.Method parseLite = PackageParser.class
+                    .getMethod("parseApkLite", java.io.File.class, int.class);
+            Object lite = parseLite.invoke(null, file, 0);
+            if (lite != null) {
+                String pkg = (String) lite.getClass().getField("packageName").get(lite);
+                String splitName = (String) lite.getClass().getField("splitName").get(lite);
+                top.niunaijun.blackbox.utils.Slog.d("PackageManagerCompat",
+                        "apk lite file=" + file.getName() + " pkg=" + pkg
+                                + " split=" + splitName);
+                if (pkg != null && splitName != null && !splitName.isEmpty()) {
+                    return new String[]{pkg, splitName};
+                }
+            }
+        } catch (Throwable t) {
+            top.niunaijun.blackbox.utils.Slog.w("PackageManagerCompat",
+                    "apk lite failed file=" + file.getName() + ": " + t);
+        }
+        try {
             PackageParser parser =
                     top.niunaijun.blackbox.utils.compat.PackageParserCompat.createParser(file);
             PackageParser.Package parsed =
@@ -69,7 +87,14 @@ public class PackageManagerCompat {
                     && parsed.splitNames.length > 0) {
                 return new String[]{parsed.packageName, parsed.splitNames[0]};
             }
-        } catch (Throwable ignored) {
+            top.niunaijun.blackbox.utils.Slog.d("PackageManagerCompat",
+                    "split parse no split file=" + file.getName()
+                            + " pkg=" + (parsed == null ? null : parsed.packageName)
+                            + " splits=" + (parsed == null ? null
+                                    : java.util.Arrays.toString(parsed.splitNames)));
+        } catch (Throwable t) {
+            top.niunaijun.blackbox.utils.Slog.w("PackageManagerCompat",
+                    "split parse failed file=" + file.getName() + ": " + t);
         }
         return null;
     }

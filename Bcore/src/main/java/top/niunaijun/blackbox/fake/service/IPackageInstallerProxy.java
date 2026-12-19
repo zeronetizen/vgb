@@ -232,6 +232,12 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                                 + " shape:" + shape);
                         return (Intent) value;
                     }
+                    if (value != null && field.getName().toLowerCase().contains("info")) {
+                        Intent nested = extractTargetIntent(value);
+                        if (nested != null) {
+                            return nested;
+                        }
+                    }
                 } catch (Throwable ignored) {
                 }
             }
