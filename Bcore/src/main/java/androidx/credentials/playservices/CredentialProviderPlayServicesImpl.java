@@ -158,8 +158,7 @@ public class CredentialProviderPlayServicesImpl
                 } else if ("already_registered".equals(code)) {
                     executor.execute(() -> callback.onError(
                             new CreatePublicKeyCredentialDomException(
-                                    new InvalidStateError(
-                                            errorMessage(result)))));
+                                    new InvalidStateError())));
                 } else {
                     executor.execute(() -> callback.onError(
                             new CreateCredentialUnknownException(
@@ -256,16 +255,10 @@ public class CredentialProviderPlayServicesImpl
                         "prepare flow not in this store yet")));
     }
 
+
+
     @Override
-    public void onPrepareCredential(
-            Context activityContext,
-            PrepareGetCredentialResponse.PendingGetCredentialHandle handle,
-            CancellationSignal cancellationSignal,
-            Executor executor,
-            CredentialManagerCallback<GetCredentialResponse,
-                    GetCredentialException> callback) {
-        executor.execute(() -> callback.onError(
-                new GetCredentialUnsupportedException(
-                        "prepare flow not in this store yet")));
+    public boolean isAvailableOnDevice() {
+        return true;
     }
 }
