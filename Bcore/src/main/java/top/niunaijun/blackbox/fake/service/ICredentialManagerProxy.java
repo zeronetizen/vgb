@@ -270,6 +270,9 @@ public class ICredentialManagerProxy extends BinderInvocationStub {
         bundle.putString(
                 "androidx.credentials.BUNDLE_KEY_AUTHENTICATION_RESPONSE_JSON",
                 responseJson);
+        bundle.putString(
+                "androidx.credentials.BUNDLE_KEY_REGISTRATION_RESPONSE_JSON",
+                responseJson);
         return bundle;
     }
 
