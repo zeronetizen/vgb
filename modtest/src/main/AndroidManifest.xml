@@ -10,7 +10,7 @@
             android:value="top.niunaijun.blackbox.modtest.ModTestEntry" />
         <meta-data
             android:name="module.scope"
-            android:value="top.niunaijun.blackbox.probe" />
+            android:value="top.niunaijun.blackbox.probe,org.fdroid.fdroid" />
         <meta-data
             android:name="module.name"
             android:value="Module Test" />
