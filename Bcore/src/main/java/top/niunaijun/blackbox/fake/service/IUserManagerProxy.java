@@ -13,6 +13,7 @@ import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+import top.niunaijun.blackbox.utils.Slog;
 
 
 public class IUserManagerProxy extends BinderInvocationStub {
@@ -102,6 +103,18 @@ public class IUserManagerProxy extends BinderInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) {
             return "android.os.usertype.full.PRIMARY";
+        }
+    }
+
+    @ProxyMethod("hasBadge")
+    public static class HasBadge extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            // Each space answers as its own primary user, so no
+            // badge; forwarding the space user id to the host
+            // service is rejected as cross-user.
+            Slog.d("IUserManagerProxy", "hasBadge answer false");
+            return false;
         }
     }
 

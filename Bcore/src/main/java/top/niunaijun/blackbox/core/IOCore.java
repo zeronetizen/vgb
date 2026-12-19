@@ -169,8 +169,23 @@ public class IOCore {
             rule.put(String.format("/data/misc/profiles/cur/%d/%s", BlackBoxCore.getUserId(), packageName), profilesCurDir.getAbsolutePath());
             rule.put(String.format("/data/misc/profiles/ref/%d/%s", BlackBoxCore.getUserId(), packageName), profilesRefDir.getAbsolutePath());
 
-            if (BlackBoxCore.getContext().getExternalCacheDir() != null && context.getExternalCacheDir() != null) {
+            {
+                // External directory rules are unconditional: asking
+                // the framework for an external cache dir here goes
+                // through the space volume answer, whose user does
+                // not match the host caller for space users above
+                // the host user, so it comes back null and the rules
+                // would never be installed for those spaces.
                 File external = BEnvironment.getExternalUserDir(BlackBoxCore.getUserId());
+                FileUtils.mkdirs(BEnvironment.getExternalDataFilesDir(
+                        packageName, BlackBoxCore.getUserId())
+                        .getAbsolutePath());
+                FileUtils.mkdirs(BEnvironment.getExternalDataCacheDir(
+                        packageName, BlackBoxCore.getUserId())
+                        .getAbsolutePath());
+                FileUtils.mkdirs(BEnvironment.getExternalObbDir(
+                        packageName, BlackBoxCore.getUserId())
+                        .getAbsolutePath());
 
                 
                 rule.put("/sdcard", external.getAbsolutePath());

@@ -510,6 +510,20 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     }
 
     @ProxyMethod("getIntentSender")
+    // Host services only know the host user; a trailing space
+    // user id argument is rejected as cross-user there. The
+    // space identity stays in the stub records saved above.
+    static void mapTrailingSpaceUser(Object[] args, String where) {
+        if (args == null || args.length == 0) return;
+        Object last = args[args.length - 1];
+        if (last instanceof Integer
+                && (Integer) last == BActivityThread.getUserId()
+                && (Integer) last != BlackBoxCore.getHostUserId()) {
+            args[args.length - 1] = BlackBoxCore.getHostUserId();
+            Slog.d(TAG, where + " user answer mapped to host user");
+        }
+    }
+
     public static class GetIntentSender extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
@@ -528,6 +542,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                         break;
                 }
             }
+            mapTrailingSpaceUser(args, "getIntentSender");
             IInterface invoke = (IInterface) method.invoke(who, args);
             if (invoke != null && type == ActivityManagerCompat.INTENT_SENDER_BROADCAST
                     && intents.length > 0) {
@@ -607,6 +622,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     args[i] = null;
                 }
             }
+            mapTrailingSpaceUser(args, "broadcastIntent");
             return method.invoke(who, args);
         }
 

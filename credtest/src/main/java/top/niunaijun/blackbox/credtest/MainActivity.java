@@ -354,6 +354,7 @@ public class MainActivity extends Activity {
                     + ",typeOk=" + typeOk
                     + ",credIdMatch=" + credIdMatch
                     + ",rpIdHashOk=" + rpIdHashOk
+                    + ",origin=" + client.optString("origin", "")
                     + (coseError == null ? "" : ",coseError=" + coseError);
             Log.d(TAG, "dbg create parsed ok=" + ok + " " + detail);
         } catch (Exception e) {
@@ -599,6 +600,7 @@ public class MainActivity extends Activity {
                     + ",alg=" + publicKeyAlg
                     + ",flags=" + hexFlags(firstGet.flags)
                     + ",signCount=" + firstGet.signCount
+                    + ",origin=" + client.optString("origin", "")
                     + sigError;
             Log.d(TAG, "dbg verify ok=" + ok + " " + detail);
         } catch (Exception e) {

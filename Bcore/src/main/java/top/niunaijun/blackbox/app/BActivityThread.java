@@ -243,6 +243,7 @@ public class BActivityThread extends IBActivityThread.Stub {
                     mInitialApplication,
                     BRActivityManagerNative.get().getDefault()
             );
+            flipContextDirs(context, "service");
             ContextCompat.fix(context);
             service.onCreate();
             return service;
@@ -298,6 +299,7 @@ public class BActivityThread extends IBActivityThread.Stub {
                     mInitialApplication,
                     BRActivityManagerNative.get().getDefault()
             );
+            flipContextDirs(context, "service");
             ContextCompat.fix(context);
             service.onCreate();
             service.onBind(null);
@@ -448,16 +450,19 @@ public class BActivityThread extends IBActivityThread.Stub {
         // directory files Context answers derive from. Actual file
         // access under these paths is redirected to real directories.
         try {
-            LogicalPaths.rewriteApplicationInfo(applicationInfo, getUserId());
-            BRLoadedApk.get(loadedApk)._set_mApplicationInfo(applicationInfo);
+            // Capture the LoadedApk copy before replacing it: the
+            // framework may hold a second ApplicationInfo copy whose
+            // directory fields Context answers derive from.
+            ApplicationInfo loadedInfo = null;
             try {
-                ApplicationInfo loadedInfo =
-                        BRLoadedApk.get(loadedApk).mApplicationInfo();
-                if (loadedInfo != null && loadedInfo != applicationInfo) {
-                    LogicalPaths.rewriteApplicationInfo(loadedInfo, getUserId());
-                }
+                loadedInfo = BRLoadedApk.get(loadedApk).mApplicationInfo();
             } catch (Throwable ignored) {
             }
+            LogicalPaths.rewriteApplicationInfo(applicationInfo, getUserId());
+            if (loadedInfo != null && loadedInfo != applicationInfo) {
+                LogicalPaths.rewriteApplicationInfo(loadedInfo, getUserId());
+            }
+            BRLoadedApk.get(loadedApk)._set_mApplicationInfo(applicationInfo);
             BRLoadedApk.get(loadedApk)._set_mDataDir(applicationInfo.dataDir);
             BRLoadedApk.get(loadedApk)._set_mDataDirFile(new File(applicationInfo.dataDir));
             BRLoadedApk.get(loadedApk)._set_mCredentialProtectedDataDirFile(
@@ -541,6 +546,7 @@ public class BActivityThread extends IBActivityThread.Stub {
             BRActivityThread.get(BlackBoxCore.mainThread())._set_mInitialApplication(mInitialApplication);
             ContextCompat.fix((Context) BRActivityThread.get(BlackBoxCore.mainThread()).getSystemContext());
             ContextCompat.fix(mInitialApplication);
+            flipContextDirs(mInitialApplication, "application");
             installProviders(mInitialApplication, bindData.processName, bindData.providers);
 
             onBeforeApplicationOnCreate(packageName, processName, application);
@@ -984,6 +990,60 @@ public class BActivityThread extends IBActivityThread.Stub {
             } catch (Exception e) {
                 Slog.w(TAG, "Error initializing ContentProviderDelegate: " + e.getMessage());
             }
+        }
+    }
+
+    /**
+     * Re-assert logical directory answers on a guest context.
+     * Activity, application and service contexts can carry a
+     * LoadedApk copy built from a fresh ApplicationInfo after the
+     * bind-time flip, so every guest entry point flips its own
+     * context copy before guest code runs.
+     */
+    public static void flipContextDirs(Context context, String where) {
+        try {
+            if (context == null || !IOCore.isRedirectEnabled()) {
+                return;
+            }
+            Context base = context;
+            int deep = 0;
+            while (base instanceof android.content.ContextWrapper
+                    && deep++ < 10) {
+                Context next = ((android.content.ContextWrapper) base)
+                        .getBaseContext();
+                if (next == null || next == base) break;
+                base = next;
+            }
+            Object loadedApk = BRContextImpl.get(base).mPackageInfo();
+            if (loadedApk == null) {
+                return;
+            }
+            ApplicationInfo ai = BRLoadedApk.get(loadedApk)
+                    .mApplicationInfo();
+            if (ai == null || ai.packageName == null
+                    || ai.packageName.equals(BlackBoxCore.getHostPkg())) {
+                return;
+            }
+            String before = ai.dataDir;
+            LogicalPaths.rewriteApplicationInfo(ai, getUserId());
+            BRLoadedApk.get(loadedApk)._set_mDataDir(ai.dataDir);
+            BRLoadedApk.get(loadedApk)._set_mDataDirFile(
+                    new File(ai.dataDir));
+            BRLoadedApk.get(loadedApk)
+                    ._set_mCredentialProtectedDataDirFile(
+                            new File(ai.dataDir));
+            if (ai.deviceProtectedDataDir != null) {
+                BRLoadedApk.get(loadedApk)
+                        ._set_mDeviceProtectedDataDirFile(
+                                new File(ai.deviceProtectedDataDir));
+            }
+            Slog.d(TAG, "directory answers at " + where + " pkg="
+                    + ai.packageName + " loadedApk="
+                    + System.identityHashCode(loadedApk)
+                    + " dataDir " + before + " -> " + ai.dataDir);
+        } catch (Throwable t) {
+            Slog.w(TAG, "directory answer flip at " + where
+                    + " failed: " + t);
         }
     }
 

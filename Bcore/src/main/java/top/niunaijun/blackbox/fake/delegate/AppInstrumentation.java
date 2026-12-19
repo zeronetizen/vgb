@@ -107,6 +107,7 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         checkHCallback();
         HookManager.get().checkEnv(IActivityClientProxy.class);
         ActivityInfo info = BRActivity.get(activity).mActivityInfo();
+        BActivityThread.flipContextDirs(activity, "activity");
         ContextCompat.fix(activity);
         ActivityCompat.fix(activity);
         if (info.theme != 0) {
@@ -117,6 +118,7 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
 
     @Override
     public Application newApplication(ClassLoader cl, String className, Context context) throws InstantiationException, IllegalAccessException, ClassNotFoundException {
+        BActivityThread.flipContextDirs(context, "newApplication");
         ContextCompat.fix(context);
 
         return super.newApplication(cl, className, context);

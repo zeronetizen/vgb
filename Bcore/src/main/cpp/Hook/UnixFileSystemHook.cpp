@@ -77,7 +77,26 @@ HOOK_JNI(jboolean, setReadOnly0, JNIEnv *env, jobject obj, jobject file) {
 }
 
 
-HOOK_JNI(jboolean, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
+HOOK_JNI(jboolean, checkAccess0, JNIEnv *env, jobject obj, jobject file, jint access) {
+    jobject redirect = IO::redirectPath(env, file);
+    return orig_checkAccess0(env, obj, redirect, access);
+}
+
+
+HOOK_JNI(jboolean, delete0, JNIEnv *env, jobject obj, jobject file) {
+    jobject redirect = IO::redirectPath(env, file);
+    return orig_delete0(env, obj, redirect);
+}
+
+
+HOOK_JNI(jboolean, rename0, JNIEnv *env, jobject obj, jobject from, jobject to) {
+    jobject redirectFrom = IO::redirectPath(env, from);
+    jobject redirectTo = IO::redirectPath(env, to);
+    return orig_rename0(env, obj, redirectFrom, redirectTo);
+}
+
+
+HOOK_JNI(jlong, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
     jobject redirect = IO::redirectPath(env, file);
     return orig_getSpace0(env, obj, redirect, t);
 }
@@ -177,6 +196,27 @@ void UnixFileSystemHook::init(JNIEnv *env) {
         ALOGD("UnixFileSystemHook: Failed to hook setReadOnly0, continuing without it");
     }
     
+    try {
+        JniHook::HookJniFun(env, className, "checkAccess0", "(Ljava/io/File;I)Z",
+                            (void *) new_checkAccess0, (void **) (&orig_checkAccess0), false);
+    } catch (...) {
+        ALOGD("UnixFileSystemHook: Failed to hook checkAccess0, continuing without it");
+    }
+
+    try {
+        JniHook::HookJniFun(env, className, "delete0", "(Ljava/io/File;)Z",
+                            (void *) new_delete0, (void **) (&orig_delete0), false);
+    } catch (...) {
+        ALOGD("UnixFileSystemHook: Failed to hook delete0, continuing without it");
+    }
+
+    try {
+        JniHook::HookJniFun(env, className, "rename0", "(Ljava/io/File;Ljava/io/File;)Z",
+                            (void *) new_rename0, (void **) (&orig_rename0), false);
+    } catch (...) {
+        ALOGD("UnixFileSystemHook: Failed to hook rename0, continuing without it");
+    }
+
     try {
         JniHook::HookJniFun(env, className, "getSpace0", "(Ljava/io/File;I)J",
                             (void *) new_getSpace0, (void **) (&orig_getSpace0), false);
