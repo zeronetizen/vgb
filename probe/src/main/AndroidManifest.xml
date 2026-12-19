@@ -14,6 +14,7 @@
     </queries>
 
     <application
+        android:name=".ProbeApp"
         android:label="Probe"
         android:theme="@android:style/Theme.Material.Light">
         <activity

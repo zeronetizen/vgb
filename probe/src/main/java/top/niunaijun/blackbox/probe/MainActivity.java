@@ -631,6 +631,18 @@ public class MainActivity extends Activity {
             JSONObject r = new JSONObject();
             r.put("appContextClass",
                     getApplicationContext().getClass().getName());
+            r.put("activityApplicationClass",
+                    getApplication() == null ? "null"
+                            : getApplication().getClass().getName());
+            r.put("appContextIsActivityApplication",
+                    getApplicationContext() == getApplication());
+            r.put("probeAppOnCreateCount", ProbeApp.onCreateCount);
+            Object singleton = coil3.SingletonImageLoader.get(this);
+            r.put("singletonLoaderClass", singleton.getClass().getName());
+            r.put("probeAppFactoryCount", ProbeApp.factoryCount);
+            r.put("singletonSameViaAppContext",
+                    coil3.SingletonImageLoader.get(getApplicationContext())
+                            == singleton);
             JSONArray chain = new JSONArray();
             android.content.Context ctx = this;
             while (ctx instanceof android.content.ContextWrapper) {
