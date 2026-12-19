@@ -130,7 +130,7 @@ public final class CableHandshake {
 
     private static final class ByteArrayOutput
             extends java.io.ByteArrayOutputStream {
-        void write(byte[] bytes) {
+        public void write(byte[] bytes) {
             write(bytes, 0, bytes.length);
         }
     }

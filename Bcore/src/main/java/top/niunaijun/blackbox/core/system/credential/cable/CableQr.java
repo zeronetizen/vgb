@@ -191,7 +191,7 @@ public final class CableQr {
         long entries = head & 0x00ffffffffffffffL;
         Map<Integer, Object> map = new LinkedHashMap<>();
         for (long i = 0; i < entries; i++) {
-            int key = (int) readValue(data, pos, true);
+            int key = ((Number) readValue(data, pos, true)).intValue();
             map.put(key, readValue(data, pos, false));
         }
         return map;
