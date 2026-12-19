@@ -44,6 +44,12 @@ public class IOCore {
         return sIOCore;
     }
 
+    private static volatile boolean sRedirectEnabled = false;
+
+    public static boolean isRedirectEnabled() {
+        return sRedirectEnabled;
+    }
+
     
     public void addRedirect(String origPath, String redirectPath) {
         if (TextUtils.isEmpty(origPath) || TextUtils.isEmpty(redirectPath) || mRedirectMap.get(origPath) != null)
@@ -123,6 +129,18 @@ public class IOCore {
 
             rule.put(String.format("/data/data/%s", packageName), packageInfo.dataDir);
             rule.put(String.format("/data/user/%d/%s", systemUserId, packageName), packageInfo.dataDir);
+            // Logical directory path answers map back to real directories:
+            // space user id form and device-protected form included.
+            int spaceUserId = BlackBoxCore.getUserId();
+            if (spaceUserId != systemUserId) {
+                rule.put(String.format("/data/user/%d/%s", spaceUserId, packageName), packageInfo.dataDir);
+            }
+            String deDataDir = BEnvironment.getDeDataDir(packageName, spaceUserId).getAbsolutePath();
+            FileUtils.mkdirs(deDataDir);
+            rule.put(String.format("/data/user_de/%d/%s", systemUserId, packageName), deDataDir);
+            if (spaceUserId != systemUserId) {
+                rule.put(String.format("/data/user_de/%d/%s", spaceUserId, packageName), deDataDir);
+            }
 
             
             File profilesRoot = new File(BEnvironment.getVirtualRoot(), "profiles");
@@ -143,6 +161,10 @@ public class IOCore {
                 
                 rule.put("/sdcard", external.getAbsolutePath());
                 rule.put(String.format("/storage/emulated/%d", systemUserId), external.getAbsolutePath());
+                if (BlackBoxCore.getUserId() != systemUserId) {
+                    rule.put(String.format("/storage/emulated/%d", BlackBoxCore.getUserId()), external.getAbsolutePath());
+                }
+                rule.put("/storage/self/primary", external.getAbsolutePath());
 
                 blackRule.add("/sdcard/Pictures");
                 blackRule.add(String.format("/storage/emulated/%d/Pictures", systemUserId));
@@ -161,6 +183,9 @@ public class IOCore {
             get().addBlackRedirect(s);
         }
         NativeCore.enableIO();
+        sRedirectEnabled = true;
+        Slog.d(TAG, "file redirection live for " + packageName
+                + " logical data dir /data/user/" + BlackBoxCore.getUserId() + "/" + packageName);
     }
 
     private void hideRoot(Map<String, String> rule) {

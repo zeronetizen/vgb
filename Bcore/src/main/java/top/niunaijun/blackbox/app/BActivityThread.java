@@ -66,6 +66,7 @@ import top.niunaijun.blackbox.core.CrashHandler;
 import top.niunaijun.blackbox.core.IBActivityThread;
 import top.niunaijun.blackbox.core.IOCore;
 import top.niunaijun.blackbox.core.NativeCore;
+import top.niunaijun.blackbox.core.env.LogicalPaths;
 import top.niunaijun.blackbox.core.env.VirtualRuntime;
 import top.niunaijun.blackbox.core.system.user.BUserHandle;
 import top.niunaijun.blackbox.entity.AppConfig;
@@ -402,6 +403,28 @@ public class BActivityThread extends IBActivityThread.Stub {
         NativeCore.init(Build.VERSION.SDK_INT);
         assert packageContext != null;
         IOCore.get().enableRedirect(packageContext);
+
+        // Directory path answers flip to logical shapes now that file
+        // redirection is live: ApplicationInfo fields plus the LoadedApk
+        // directory files Context answers derive from. Actual file
+        // access under these paths is redirected to real directories.
+        try {
+            LogicalPaths.rewriteApplicationInfo(applicationInfo, getUserId());
+            BRLoadedApk.get(loadedApk)._set_mDataDir(applicationInfo.dataDir);
+            BRLoadedApk.get(loadedApk)._set_mDataDirFile(new File(applicationInfo.dataDir));
+            if (applicationInfo.credentialProtectedDataDir != null) {
+                BRLoadedApk.get(loadedApk)._set_mCredentialProtectedDataDirFile(
+                        new File(applicationInfo.credentialProtectedDataDir));
+            }
+            if (applicationInfo.deviceProtectedDataDir != null) {
+                BRLoadedApk.get(loadedApk)._set_mDeviceProtectedDataDirFile(
+                        new File(applicationInfo.deviceProtectedDataDir));
+            }
+            Slog.d(TAG, "logical directory answers live for " + packageName
+                    + " dataDir=" + applicationInfo.dataDir);
+        } catch (Throwable t) {
+            Slog.w(TAG, "logical directory answer flip failed for " + packageName + ": " + t);
+        }
 
         AppBindData bindData = new AppBindData();
         bindData.appInfo = applicationInfo;

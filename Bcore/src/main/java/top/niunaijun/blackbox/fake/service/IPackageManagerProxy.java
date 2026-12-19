@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.ComponentInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
@@ -24,7 +25,9 @@ import black.android.app.ContextImpl;
 import black.android.content.pm.BRPackageManager;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.core.IOCore;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
+import top.niunaijun.blackbox.core.env.LogicalPaths;
 import top.niunaijun.blackbox.fake.FakeCore;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
@@ -40,6 +43,39 @@ import top.niunaijun.blackbox.utils.compat.ParceledListSliceCompat;
 
 public class IPackageManagerProxy extends BinderInvocationStub {
     public static final String TAG = "PackageManagerStub";
+
+    // Directory path answers use logical shapes once file redirection is
+    // live; before that (package context construction) real paths are
+    // handed over so framework setup touches real directories.
+    private static ApplicationInfo logicalPaths(ApplicationInfo ai) {
+        if (ai != null && IOCore.isRedirectEnabled()) {
+            LogicalPaths.rewriteApplicationInfo(ai, BlackBoxCore.getUserId());
+        }
+        return ai;
+    }
+
+    private static <T extends ComponentInfo> T logicalPaths(T info) {
+        if (info != null) {
+            logicalPaths(info.applicationInfo);
+        }
+        return info;
+    }
+
+    private static ResolveInfo logicalPaths(ResolveInfo ri) {
+        if (ri != null) {
+            logicalPaths(ri.activityInfo);
+            logicalPaths(ri.serviceInfo);
+            logicalPaths(ri.providerInfo);
+        }
+        return ri;
+    }
+
+    private static PackageInfo logicalPaths(PackageInfo pi) {
+        if (pi != null) {
+            logicalPaths(pi.applicationInfo);
+        }
+        return pi;
+    }
 
     public IPackageManagerProxy() {
         super(BRActivityThread.get().sPackageManager().asBinder());
@@ -97,7 +133,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[2]);
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveIntent(intent, resolvedType, flags, BlackBoxCore.getUserId());
             if (resolveInfo != null) {
-                return resolveInfo;
+                return logicalPaths(resolveInfo);
             }
             return method.invoke(who, args);
         }
@@ -112,7 +148,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[2]);
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, flags, resolvedType, BlackBoxCore.getUserId());
             if (resolveInfo != null) {
-                return resolveInfo;
+                return logicalPaths(resolveInfo);
             }
             return method.invoke(who, args);
         }
@@ -140,6 +176,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
             if (packageInfo != null) {
+                logicalPaths(packageInfo);
                 
                 if (packageInfo.requestedPermissions != null && packageInfo.requestedPermissionsFlags != null) {
                     for (int i = 0; i < packageInfo.requestedPermissions.length; i++) {
@@ -195,7 +232,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[1]);
             ProviderInfo providerInfo = BlackBoxCore.getBPackageManager().getProviderInfo(componentName, flags, BlackBoxCore.getUserId());
             if (providerInfo != null)
-                return providerInfo;
+                return logicalPaths(providerInfo);
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
             }
@@ -211,7 +248,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[1]);
             ActivityInfo receiverInfo = BlackBoxCore.getBPackageManager().getReceiverInfo(componentName, flags, BlackBoxCore.getUserId());
             if (receiverInfo != null)
-                return receiverInfo;
+                return logicalPaths(receiverInfo);
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
             }
@@ -227,7 +264,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[1]);
             ActivityInfo activityInfo = BlackBoxCore.getBPackageManager().getActivityInfo(componentName, flags, BlackBoxCore.getUserId());
             if (activityInfo != null)
-                return activityInfo;
+                return logicalPaths(activityInfo);
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
             }
@@ -244,7 +281,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[1]);
             ServiceInfo serviceInfo = BlackBoxCore.getBPackageManager().getServiceInfo(componentName, flags, BlackBoxCore.getUserId());
             if (serviceInfo != null)
-                return serviceInfo;
+                return logicalPaths(serviceInfo);
             if (AppSystemEnv.isOpenPackage(componentName)) {
                 return method.invoke(who, args);
             }
@@ -259,6 +296,9 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             int flags = MethodParameterUtils.toInt(args[0]);
             List<ApplicationInfo> installedApplications = BlackBoxCore.getBPackageManager().getInstalledApplications(flags, BlackBoxCore.getUserId());
+            if (installedApplications != null) {
+                for (ApplicationInfo ai : installedApplications) logicalPaths(ai);
+            }
             return ParceledListSliceCompat.create(installedApplications);
         }
     }
@@ -270,6 +310,9 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             int flags = MethodParameterUtils.toInt(args[0]);
             List<PackageInfo> installedPackages = BlackBoxCore.getBPackageManager().getInstalledPackages(flags, BlackBoxCore.getUserId());
+            if (installedPackages != null) {
+                for (PackageInfo pi : installedPackages) logicalPaths(pi);
+            }
             return ParceledListSliceCompat.create(installedPackages);
         }
     }
@@ -286,7 +329,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
 
             ApplicationInfo applicationInfo = BlackBoxCore.getBPackageManager().getApplicationInfo(packageName, flags, BlackBoxCore.getUserId());
             if (applicationInfo != null) {
-                return applicationInfo;
+                return logicalPaths(applicationInfo);
             }
             if (AppSystemEnv.isOpenPackage(packageName)) {
                 return method.invoke(who, args);
@@ -302,6 +345,9 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             int flags = MethodParameterUtils.toInt(args[2]);
             List<ProviderInfo> providers = BlackBoxCore.getBPackageManager().
                     queryContentProviders(BlackBoxCore.getAppProcessName(), BlackBoxCore.getBUid(), flags, BlackBoxCore.getUserId());
+            if (providers != null) {
+                for (ProviderInfo info : providers) logicalPaths(info);
+            }
             return ParceledListSliceCompat.create(providers);
         }
     }
@@ -314,6 +360,9 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String type = MethodParameterUtils.getFirstParam(args, String.class);
             Integer flags = MethodParameterUtils.getFirstParam(args, Integer.class);
             List<ResolveInfo> resolves = BlackBoxCore.getBPackageManager().queryBroadcastReceivers(intent, flags, type, BActivityThread.getUserId());
+            if (resolves != null) {
+                for (ResolveInfo ri : resolves) logicalPaths(ri);
+            }
             Slog.d(TAG, "queryIntentReceivers: " + resolves);
 
             
@@ -336,7 +385,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (providerInfo == null) {
                 return method.invoke(who, args);
             }
-            return providerInfo;
+            return logicalPaths(providerInfo);
         }
     }
 
@@ -395,7 +444,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             // Same install source answer as getInstallerPackageName:
-            // initiating/originating/installing packages all unknown.
+            // local install shape. The platform constructor rejects an
+            // answer where initiating and installing are both unknown,
+            // so initiating is the shell package (as with adb installs)
+            // and originating/installing stay unknown.
             try {
                 Class<?> cls = Class.forName("android.content.pm.InstallSourceInfo");
                 // Constructor shape varies by release (a package-source int
@@ -406,7 +458,8 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                     Object[] initArgs = new Object[types.length];
                     boolean supported = true;
                     for (int i = 0; i < types.length; i++) {
-                        if (!types[i].isPrimitive()) initArgs[i] = null;
+                        if (types[i] == String.class) initArgs[i] = (i == 0) ? "com.android.shell" : null;
+                        else if (!types[i].isPrimitive()) initArgs[i] = null;
                         else if (types[i] == boolean.class) initArgs[i] = false;
                         else if (types[i] == long.class) initArgs[i] = 0L;
                         else if (types[i] == float.class) initArgs[i] = 0f;
@@ -417,7 +470,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                     if (!supported) continue;
                     ctor.setAccessible(true);
                     Object info = ctor.newInstance(initArgs);
-                    Slog.d(TAG, "install source query -> all unknown (local install)");
+                    Slog.d(TAG, "install source query -> initiating shell, installing unknown (local install)");
                     return info;
                 }
                 throw new NoSuchMethodException("no supported InstallSourceInfo constructor");

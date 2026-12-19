@@ -167,6 +167,20 @@ public class MainActivity extends Activity {
         return o;
     }
 
+    private boolean writeReadCheck(File dir) throws Exception {
+        if (dir == null) return false;
+        File f = new File(dir, "probe_write_check.txt");
+        try (FileOutputStream fos = new FileOutputStream(f)) {
+            fos.write("probe-ok".getBytes(StandardCharsets.UTF_8));
+        }
+        byte[] buf = new byte[16];
+        int n;
+        try (FileInputStream fis = new FileInputStream(f)) {
+            n = fis.read(buf);
+        }
+        return "probe-ok".equals(new String(buf, 0, n, StandardCharsets.UTF_8));
+    }
+
     private JSONObject identitySection() throws Exception {
         JSONObject o = new JSONObject();
         put(o, "packageName", this::getPackageName);
@@ -183,6 +197,10 @@ public class MainActivity extends Activity {
         put(o, "installer", () -> getPackageManager().getInstallerPackageName(getPackageName()));
         put(o, "installSourceInstalling", () -> Build.VERSION.SDK_INT < 30 ? "unavailable:sdk<30"
                 : getPackageManager().getInstallSourceInfo(getPackageName()).getInstallingPackageName());
+        put(o, "installSourceInitiating", () -> Build.VERSION.SDK_INT < 30 ? "unavailable:sdk<30"
+                : getPackageManager().getInstallSourceInfo(getPackageName()).getInitiatingPackageName());
+        put(o, "installSourceOriginating", () -> Build.VERSION.SDK_INT < 30 ? "unavailable:sdk<30"
+                : getPackageManager().getInstallSourceInfo(getPackageName()).getOriginatingPackageName());
         ApplicationInfo ai = getApplicationInfo();
         put(o, "sourceDir", () -> ai.sourceDir);
         put(o, "dataDir", () -> ai.dataDir);
@@ -402,6 +420,46 @@ public class MainActivity extends Activity {
             return f != null && f.canWrite();
         });
         put(o, "filesDir", () -> getFilesDir().getAbsolutePath());
+        put(o, "dataDirFile", () -> getDataDir().getAbsolutePath());
+        put(o, "cacheDir", () -> getCacheDir().getAbsolutePath());
+        put(o, "codeCacheDir", () -> getCodeCacheDir().getAbsolutePath());
+        put(o, "deviceProtectedFilesDir", () ->
+                createDeviceProtectedStorageContext().getFilesDir().getAbsolutePath());
+        put(o, "externalCacheDir", () -> {
+            File f = getExternalCacheDir();
+            return f == null ? null : f.getAbsolutePath();
+        });
+        put(o, "obbDir", () -> getObbDir().getAbsolutePath());
+        put(o, "externalPublicDownloadDir", () ->
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getAbsolutePath());
+        put(o, "primaryVolumeDir", () -> {
+            android.os.storage.StorageManager sm =
+                    (android.os.storage.StorageManager) getSystemService(Context.STORAGE_SERVICE);
+            File f = sm.getPrimaryStorageVolume().getDirectory();
+            return f == null ? null : f.getAbsolutePath();
+        });
+        put(o, "pmDataDir", () -> getPackageManager()
+                .getApplicationInfo(getPackageName(), 0).dataDir);
+        put(o, "filesDirWriteRead", () -> writeReadCheck(getFilesDir()));
+        put(o, "externalFilesWriteRead", () -> writeReadCheck(getExternalFilesDir(null)));
+        put(o, "sharedPrefsWriteRead", () -> {
+            boolean ok = getSharedPreferences("probe_check", MODE_PRIVATE)
+                    .edit().putString("k", "v1").commit();
+            return ok && "v1".equals(getSharedPreferences("probe_check", MODE_PRIVATE)
+                    .getString("k", null));
+        });
+        put(o, "databaseWriteRead", () -> {
+            android.database.sqlite.SQLiteDatabase db = openOrCreateDatabase(
+                    "probe_check.db", MODE_PRIVATE, null);
+            db.execSQL("CREATE TABLE IF NOT EXISTS t (v TEXT)");
+            db.execSQL("DELETE FROM t");
+            db.execSQL("INSERT INTO t VALUES ('v1')");
+            android.database.Cursor c = db.rawQuery("SELECT v FROM t", null);
+            boolean ok = c.moveToFirst() && "v1".equals(c.getString(0));
+            c.close();
+            db.close();
+            return ok;
+        });
         return o;
     }
 }
