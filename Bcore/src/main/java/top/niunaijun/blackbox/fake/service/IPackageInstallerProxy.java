@@ -224,6 +224,9 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                         if (!session.dir.exists()) {
                             session.dir.mkdirs();
                         }
+                        if (offset == 0 && target.exists()) {
+                            target.delete();
+                        }
                         Slog.d(TAG, "session " + session.id + " openWrite name=" + fileName
                                 + " offset=" + offset);
                         return openWriteTarget(target, offset);
@@ -430,6 +433,11 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                 for (File file : files) {
                     PackageInfo info = BlackBoxCore.getPackageManager()
                             .getPackageArchiveInfo(file.getAbsolutePath(), 0);
+                    Slog.d(TAG, "session " + session.id + " file=" + file.getName()
+                            + " bytes=" + file.length() + " parsed=" + (info != null)
+                            + (info != null ? " pkg=" + info.packageName
+                                    + " splits=" + java.util.Arrays.toString(info.splitNames)
+                                    : ""));
                     if (info == null) {
                         continue;
                     }
@@ -439,8 +447,14 @@ public class IPackageInstallerProxy extends BinderInvocationStub {
                     }
                 }
                 if (base == null) {
-                    // Split-only session: register against the first file so
-                    // the failure message names the package.
+                    for (File file : files) {
+                        if (!file.getName().startsWith("split")) {
+                            base = file;
+                            break;
+                        }
+                    }
+                }
+                if (base == null) {
                     base = files[0];
                 }
                 Slog.d(TAG, "session " + session.id + " commit pkg=" + packageName
