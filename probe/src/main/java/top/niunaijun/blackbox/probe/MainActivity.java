@@ -284,6 +284,34 @@ public class MainActivity extends Activity {
             }
         });
         o.put("gms", gms);
+        put(o, "networkFetch", () -> {
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection)
+                    new java.net.URL("https://f-droid.org/").openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            int code = conn.getResponseCode();
+            int bytes = 0;
+            try (java.io.InputStream in = conn.getInputStream()) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    bytes += n;
+                    if (bytes > 65536) break;
+                }
+            }
+            return "code=" + code + " bytes>=" + bytes;
+        });
+        put(o, "loaderResources", () -> {
+            ClassLoader loader = getClassLoader();
+            JSONObject r = new JSONObject();
+            r.put("loaderClass", loader == null ? "null"
+                    : loader.getClass().getName());
+            r.put("parentClass", loader == null || loader.getParent() == null
+                    ? "null" : loader.getParent().getClass().getName());
+            r.put("ownIconDrawable", getApplicationInfo().loadIcon(
+                    getPackageManager()) != null);
+            return r;
+        });
         put(o, "accountTypes", () -> {
             AccountManager am = AccountManager.get(this);
             JSONArray arr = new JSONArray();

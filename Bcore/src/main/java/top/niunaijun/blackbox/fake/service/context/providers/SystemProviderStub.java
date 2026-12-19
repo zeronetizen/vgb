@@ -163,7 +163,8 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
         }
         Slog.d(TAG, "device config call method=" + callMethod
                 + " name=" + name
-                + " extrasKeys=" + (extras == null ? "null" : extras.keySet())
+                + " extrasKeys=" + (extras == null ? "null"
+                        : new ArrayList<>(extras.keySet()))
                 + " storeSize=" + sConfigStore.size());
         Bundle answer = new Bundle();
         switch (callMethod) {
@@ -178,14 +179,23 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
                 if (prefix == null && name != null) {
                     prefix = name;
                 }
-                HashMap<String, String> values = new HashMap<>();
+                android.util.ArrayMap<String, String> values =
+                        new android.util.ArrayMap<>();
                 for (Map.Entry<String, String> entry : sConfigStore.entrySet()) {
                     if (prefix == null || entry.getKey().startsWith(prefix)) {
                         values.put(entry.getKey(), entry.getValue());
                     }
                 }
+                // Framework readers look the map up under a fixed
+                // bundle key that varies by release; carry the same
+                // map under the known candidate keys.
                 answer.putSerializable("flags", values);
+                answer.putSerializable("values", values);
                 answer.putSerializable("config_list", values);
+                answer.putSerializable("list", values);
+                if (prefix != null) {
+                    answer.putSerializable(prefix, values);
+                }
                 answer.putStringArrayList("names",
                         new ArrayList<>(values.keySet()));
                 break;
