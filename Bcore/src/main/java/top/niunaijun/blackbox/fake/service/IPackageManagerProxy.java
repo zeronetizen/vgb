@@ -406,9 +406,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                     Object[] initArgs = new Object[types.length];
                     boolean supported = true;
                     for (int i = 0; i < types.length; i++) {
-                        if (types[i] == String.class) initArgs[i] = null;
-                        else if (types[i] == int.class) initArgs[i] = 0;
-                        else { supported = false; break; }
+                        if (!types[i].isPrimitive()) initArgs[i] = null;
+                        else if (types[i] == boolean.class) initArgs[i] = false;
+                        else if (types[i] == long.class) initArgs[i] = 0L;
+                        else if (types[i] == float.class) initArgs[i] = 0f;
+                        else if (types[i] == double.class) initArgs[i] = 0d;
+                        else if (types[i] == char.class) initArgs[i] = (char) 0;
+                        else initArgs[i] = 0;
                     }
                     if (!supported) continue;
                     ctor.setAccessible(true);
