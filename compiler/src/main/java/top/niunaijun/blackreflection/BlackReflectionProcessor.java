@@ -1,6 +1,5 @@
 package top.niunaijun.blackreflection;
 
-import com.google.auto.service.AutoService;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -35,7 +34,6 @@ import top.niunaijun.blackreflection.proxy.BlackReflectionInterfaceProxy;
 import top.niunaijun.blackreflection.proxy.BlackReflectionProxy;
 
 
-@AutoService(Processor.class)
 public class BlackReflectionProcessor extends AbstractProcessor {
 
     private Map<String, BlackReflectionProxy> mBlackReflectionProxies;

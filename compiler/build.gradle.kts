@@ -8,8 +8,7 @@ java {
 
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
-    annotationProcessor("com.google.auto.service:auto-service:1.1.1")
-    compileOnly("com.google.auto.service:auto-service:1.1.1")
-    implementation("com.squareup:javapoet:1.13.0")
+    // javapoet is vendored in libs so the processor build
+    // does not depend on network artifact resolution.
     implementation(project(":black-reflection"))
 }
