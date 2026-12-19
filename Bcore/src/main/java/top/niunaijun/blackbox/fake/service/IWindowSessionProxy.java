@@ -63,7 +63,28 @@ public class IWindowSessionProxy extends BinderInvocationStub {
     }
 
     @ProxyMethod("addToDisplayAsUser")
-    public static class AddToDisplayAsUser extends AddToDisplay {
+    public static class AddToDisplayAsUser extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            // The host window service only knows the host user; a
+            // space user id is rejected as invalid there.
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof WindowManager.LayoutParams) {
+                    WindowManager.LayoutParams lp =
+                            (WindowManager.LayoutParams) args[i];
+                    lp.packageName = BlackBoxCore.getHostPkg();
+                    if (BlackBoxCore.get().isDisableFlagSecure()) {
+                        lp.flags &= ~WindowManager.LayoutParams.FLAG_SECURE;
+                    }
+                } else if (args[i] instanceof Integer
+                        && (Integer) args[i] == top.niunaijun.blackbox
+                                .app.BActivityThread.getUserId()
+                        && (Integer) args[i] != BlackBoxCore.getHostUserId()) {
+                    args[i] = BlackBoxCore.getHostUserId();
+                }
+            }
+            return method.invoke(who, args);
+        }
     }
 
     @ProxyMethod("relayout")
