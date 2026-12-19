@@ -28,7 +28,20 @@ android {
         }
     }
 
+    signingConfigs {
+        // Debug-only signing, fixed so CI builds can overlay-install.
+        // Public debug values on purpose; never use for distribution.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             signingConfig signingConfigs.debug
             minifyEnabled true

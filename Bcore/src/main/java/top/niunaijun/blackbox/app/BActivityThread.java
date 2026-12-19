@@ -1018,9 +1018,13 @@ public class BActivityThread extends IBActivityThread.Stub {
     private void installProviders(Context context, String processName, List<ProviderInfo> provider) {
         long origId = Binder.clearCallingIdentity();
         try {
-            for (ProviderInfo providerInfo : provider) {
+            // Standard order: higher initOrder first, like the system does.
+            // Startup initializer providers rely on this ordering.
+            List<ProviderInfo> ordered = new ArrayList<>(provider);
+            Collections.sort(ordered, (a, b) -> Integer.compare(b.initOrder, a.initOrder));
+            Slog.d(TAG, "provider setup start process=" + processName + " count=" + ordered.size());
+            for (ProviderInfo providerInfo : ordered) {
                 try {
-                    // Skip known anti-virtual-environment detection providers.
                     if (providerInfo.name != null && isAntiDetectProvider(providerInfo.name)) {
                         Slog.w(TAG, "Skipping anti-detect ContentProvider: " + providerInfo.name);
                         continue;
@@ -1028,10 +1032,19 @@ public class BActivityThread extends IBActivityThread.Stub {
                     if (processName.equals(providerInfo.processName) ||
                             providerInfo.processName.equals(context.getPackageName()) || providerInfo.multiprocess) {
                         installProvider(BlackBoxCore.mainThread(), context, providerInfo, null);
+                        Slog.d(TAG, "provider setup ok name=" + providerInfo.name
+                                + " authority=" + providerInfo.authority
+                                + " initOrder=" + providerInfo.initOrder);
+                    } else {
+                        Slog.d(TAG, "provider setup skip other-process name=" + providerInfo.name
+                                + " providerProcess=" + providerInfo.processName);
                     }
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    Slog.w(TAG, "provider setup failed name=" + providerInfo.name
+                            + " authority=" + providerInfo.authority, t);
                 }
             }
+            Slog.d(TAG, "provider setup done process=" + processName);
         } finally {
             Binder.restoreCallingIdentity(origId);
             ContentProviderDelegate.init();
