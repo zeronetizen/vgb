@@ -8,6 +8,7 @@ import androidx.lifecycle.MutableLiveData
 import java.io.File
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.utils.AbiUtils
+import top.niunaijun.blackbox.utils.RemoteLogReporter
 import top.niunaijun.blackboxa.R
 import top.niunaijun.blackboxa.app.AppManager
 import top.niunaijun.blackboxa.bean.AppInfo
@@ -308,6 +309,10 @@ class AppsRepository {
                     TAG,
                     "getVmInstallList: processed ${appInfoList.size} apps - ${MemoryManager.getMemoryInfo()}"
             )
+            RemoteLogReporter.report("space_list", mapOf(
+                    "user" to userId.toString(),
+                    "count" to appInfoList.size.toString(),
+                    "packages" to appInfoList.joinToString(",") { it.packageName }))
 
             
             
