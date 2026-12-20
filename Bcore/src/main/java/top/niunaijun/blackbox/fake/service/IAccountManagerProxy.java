@@ -1,6 +1,7 @@
 package top.niunaijun.blackbox.fake.service;
 
 import android.accounts.Account;
+import android.accounts.AccountManager;
 import android.accounts.IAccountManagerResponse;
 import android.content.Context;
 import android.os.Bundle;
@@ -10,6 +11,7 @@ import java.util.Map;
 
 import black.android.accounts.BRIAccountManagerStub;
 import black.android.os.BRServiceManager;
+import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.fake.frameworks.BAccountManager;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
@@ -48,6 +50,22 @@ public class IAccountManagerProxy extends BinderInvocationStub {
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
         Slog.d(TAG, "call " + method.getName());
         return super.invoke(proxy, method, args);
+    }
+
+
+    // The client stamps caller pid/uid from the host process identity.
+    // Answer with the guest identity so the authenticator resolves the
+    // calling package inside the space.
+    static Bundle fixCaller(Bundle options) {
+        Bundle out = options == null ? new Bundle() : options;
+        int oldUid = out.getInt(AccountManager.KEY_CALLER_UID, -1);
+        int oldPid = out.getInt(AccountManager.KEY_CALLER_PID, -1);
+        out.putInt(AccountManager.KEY_CALLER_UID, BActivityThread.getBUid());
+        out.putInt(AccountManager.KEY_CALLER_PID, BActivityThread.getAppPid());
+        Slog.d(TAG, "caller identity guest=" + BActivityThread.getAppPackageName()
+                + " uid " + oldUid + "->" + BActivityThread.getBUid()
+                + " pid " + oldPid + "->" + BActivityThread.getAppPid());
+        return out;
     }
 
     @ProxyMethod("getPassword")
@@ -256,7 +274,7 @@ public class IAccountManagerProxy extends BinderInvocationStub {
                     (String) args[2],
                     (String[]) args[3],
                     (boolean) args[4],
-                    (Bundle) args[5]);
+                    fixCaller((Bundle) args[5]));
             return 0;
         }
     }
@@ -271,7 +289,7 @@ public class IAccountManagerProxy extends BinderInvocationStub {
                     (String) args[2],
                     (String[]) args[3],
                     (boolean) args[4],
-                    (Bundle) args[5]);
+                    fixCaller((Bundle) args[5]));
             return 0;
         }
     }
@@ -285,7 +303,7 @@ public class IAccountManagerProxy extends BinderInvocationStub {
                     (Account) args[1],
                     (String) args[2],
                     (boolean) args[3],
-                    (Bundle) args[4]);
+                    fixCaller((Bundle) args[4]));
             return 0;
         }
     }
