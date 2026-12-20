@@ -417,17 +417,22 @@ public class BActivityThread extends IBActivityThread.Stub {
         try {
             ClassLoader guestLoader =
                     BRLoadedApk.get(loadedApk).getClassLoader();
-            if (guestLoader != null) {
-                java.lang.reflect.Field field = loadedApk.getClass()
-                        .getDeclaredField("mClassLoader");
-                field.setAccessible(true);
-                field.set(loadedApk,
-                        top.niunaijun.blackbox.fake.service
-                                .CredentialClassLoader.installGuest(
-                                        applicationInfo, guestLoader));
-                Slog.d(TAG, "credential class loader live for "
-                        + packageName);
+            java.lang.reflect.Field field = loadedApk.getClass()
+                    .getDeclaredField("mClassLoader");
+            field.setAccessible(true);
+            if (guestLoader == null) {
+                guestLoader = (ClassLoader) field.get(loadedApk);
             }
+            // The platform may not have built the guest loader
+            // yet at bind time; build it from the package paths
+            // (including shared library jars) so guest classes
+            // resolve the same way a native install resolves.
+            field.set(loadedApk,
+                    top.niunaijun.blackbox.fake.service
+                            .CredentialClassLoader.installGuest(
+                                    applicationInfo, guestLoader));
+            Slog.w(TAG, "guest class loader live pkg=" + packageName
+                    + " platformLoader=" + (guestLoader != null));
         } catch (Throwable t) {
             Slog.w(TAG, "credential class loader install failed for "
                     + packageName + ": " + t);
