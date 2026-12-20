@@ -460,6 +460,7 @@ public class BActivityThread extends IBActivityThread.Stub {
         // Archive constructors open in native code; rewrite their path
         // argument before any guest code runs.
         top.niunaijun.blackbox.core.ZipPathAnswers.install();
+        top.niunaijun.blackbox.core.ResourcePathAnswers.install();
 
         try {
             top.niunaijun.blackbox.core.module.ModuleLoader.loadForGuest(
