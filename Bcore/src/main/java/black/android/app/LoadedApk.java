@@ -24,6 +24,9 @@ public interface LoadedApk {
     Application mApplication();
 
     @BField
+    void _set_mApplication(Application application);
+
+    @BField
     ApplicationInfo mApplicationInfo();
 
     @BField
