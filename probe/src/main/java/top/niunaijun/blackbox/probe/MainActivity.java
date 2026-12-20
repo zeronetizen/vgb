@@ -336,7 +336,15 @@ public class MainActivity extends Activity {
                 return ctx.getPackageName() + " loader=" + loader + " impl=" + impl
                         + " sourceDir=" + ctx.getApplicationInfo().sourceDir;
             } catch (Throwable t) {
-                return "error:" + t.getClass().getSimpleName() + ":" + t.getMessage();
+                StringBuilder sb = new StringBuilder("error:")
+                        .append(t.getClass().getSimpleName());
+                StackTraceElement[] st = t.getStackTrace();
+                for (int i = 0; i < Math.min(6, st.length); i++) {
+                    sb.append(" @").append(st[i].getClassName())
+                            .append(".").append(st[i].getMethodName())
+                            .append(":").append(st[i].getLineNumber());
+                }
+                return sb.toString();
             }
         });
         put(gms, "googleAccountTypePresent", () -> {
