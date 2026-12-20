@@ -42,5 +42,23 @@
                 android:summary="Upload debug logs to developer" />
 
     </PreferenceCategory>
+        <PreferenceCategory app:title="Remote Log">
+            <EditTextPreference
+                    android:key="remote_log_url"
+                    android:title="Remote log link"
+                    android:summary="Aggregate summaries are posted to this URL"
+                    android:dialogTitle="Remote log link" />
+            <SwitchPreferenceCompat
+                    app:key="remote_log_enabled"
+                    app:title="Send remote log summaries"
+                    app:defaultValue="true" />
+            <Preference
+                    android:key="remote_log_send_now"
+                    android:title="Send summary now"
+                    android:summary="Post an aggregate summary to the link" />
+            <Preference
+                    android:key="remote_log_clear"
+                    android:title="Clear remote log link" />
+        </PreferenceCategory>
 
 </PreferenceScreen>

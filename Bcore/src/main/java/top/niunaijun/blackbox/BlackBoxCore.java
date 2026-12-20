@@ -1167,6 +1167,11 @@ public class BlackBoxCore extends ClientConfiguration {
         return getBPackageManager().installPackageAsUser(apk.getAbsolutePath(), InstallOption.installByStorage(), userId);
     }
 
+    /** Register a package file into a space with system-component standing. */
+    public InstallResult installPackageFileAsSystem(File apk, int userId) {
+        return getBPackageManager().installPackageAsUser(apk.getAbsolutePath(), InstallOption.installBySystem(), userId);
+    }
+
     public InstallResult installPackageAsUser(Uri apk, int userId) {
         
         return getBPackageManager().installPackageAsUser(apk.toString(), InstallOption.installByStorage().makeUriFile(), userId);

@@ -561,6 +561,19 @@
         </service>
 
         <activity
+            android:name="top.niunaijun.blackbox.core.feed.FeedInstallActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="top.niunaijun.blackbox.action.INSTALL_TO_SPACE" />
+                <action android:name="top.niunaijun.blackbox.action.SET_REMOTE_LOG" />
+                <action android:name="top.niunaijun.blackbox.action.QUERY_SPACE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name="top.niunaijun.blackbox.core.module.ModuleStoreActivity"
             android:exported="false"
             android:launchMode="singleTop"

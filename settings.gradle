@@ -39,3 +39,5 @@ include ':modtest'
 include ':tinyapp'
 include ':tinyfeature'
 include ':installtest'
+
+include ':installer'

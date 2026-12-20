@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.utils.RemoteLogReporter
 import top.niunaijun.blackboxa.R
 import top.niunaijun.blackboxa.app.AppManager
 import top.niunaijun.blackboxa.util.toast
@@ -46,6 +47,7 @@ class SettingFragment : PreferenceFragmentCompat() {
 
         initModuleStore()
         initSendLogs()
+        initRemoteLog()
     }
 
     private fun initGms() {
@@ -119,6 +121,24 @@ class SettingFragment : PreferenceFragmentCompat() {
                             }
                     )
             toast("Sending logs... (Check notifications for status)")
+            true
+        }
+    }
+
+    private fun initRemoteLog() {
+        findPreference<Preference>("remote_log_send_now")?.setOnPreferenceClickListener {
+            if (RemoteLogReporter.isEnabled(requireContext())) {
+                RemoteLogReporter.sendSummary("manual from settings") {
+                    activity?.runOnUiThread { toast("Remote log summary sent") }
+                }
+            } else {
+                toast("Set a remote log link first")
+            }
+            true
+        }
+        findPreference<Preference>("remote_log_clear")?.setOnPreferenceClickListener {
+            RemoteLogReporter.clear(requireContext())
+            toast("Remote log link cleared")
             true
         }
     }

@@ -39,7 +39,32 @@ jobs:
           FEATURE=$(find tinyfeature/build/outputs/apk -name '*.apk' | head -n 1)
           echo "feature apk: $FEATURE"
           cp "$FEATURE" installtest/src/main/assets/tiny-feature.apk
-          ./gradlew :app:assembleDebug :probe:assembleDebug :credtest:assembleDebug :modtest:assembleDebug :installtest:assembleDebug --stacktrace 2>&1 | tee -a build.log
+          ./gradlew :app:assembleDebug :probe:assembleDebug :credtest:assembleDebug :modtest:assembleDebug :installtest:assembleDebug :installer:assembleDebug --stacktrace 2>&1 | tee -a build.log
+
+
+      - name: Fetch component packages
+        run: |
+          set -e
+          mkdir -p gapps
+          fetch() { curl -fsSL -o "gapps/$1.zip" "$2"; }
+          fetch mtg14 https://github.com/MindTheGapps/14.0.0-arm64/releases/download/MindTheGapps-14.0.0-arm64-20250203_200051/MindTheGapps-14.0.0-arm64-20250203_200051.zip
+          fetch mtg13 https://github.com/MindTheGapps/13.0.0-arm64/releases/download/MindTheGapps-13.0.0-arm64-20231025_200931/MindTheGapps-13.0.0-arm64-20231025_200931.zip
+          fetch mtg15 https://github.com/MindTheGapps/15.0.0-arm64/releases/download/MindTheGapps-15.0.0-arm64-20250812_214357/MindTheGapps-15.0.0-arm64-20250812_214357.zip
+          extract() { # zip pattern out
+            ENTRY=$(unzip -Z1 "gapps/$1.zip" | grep -iE "$2" | head -n 1)
+            echo "$1 $2 -> $ENTRY"
+            test -n "$ENTRY"
+            unzip -p "gapps/$1.zip" "$ENTRY" > "$3"
+          }
+          extract mtg14 'GmsCore\.apk$' gms.apk
+          extract mtg13 'GoogleServicesFramework\.apk$' gsf.apk
+          extract mtg15 'Phonesky\.apk$' vending.apk
+          extract mtg13 'GooglePartnerSetup\.apk$' partnersetup.apk
+          extract mtg13 'GoogleFeedback\.apk$|Feedback\.apk$' feedback.apk
+          extract mtg13 'GoogleCalendarSyncAdapter\.apk$|CalendarSync.*\.apk$' calsync.apk
+          extract mtg13 'GoogleContactsSyncAdapter\.apk$|ContactsSync.*\.apk$' contactsync.apk
+          ls -la gms.apk gsf.apk vending.apk partnersetup.apk feedback.apk calsync.apk contactsync.apk
+          sha256sum gms.apk gsf.apk vending.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -63,8 +88,11 @@ jobs:
           INSTALLTEST=$(ls installtest/build/outputs/apk/debug/*.apk | head -n 1)
           cp "$INSTALLTEST" installtest-debug.apk
           cp tinyapp/build/outputs/apk/debug/tinyapp-debug.apk tiny-debug.apk
+          INSTALLER=$(ls installer/build/outputs/apk/debug/*.apk | head -n 1)
+          cp "$INSTALLER" installer-debug.apk
+          python3 tools/make_catalog.py .
           gh release delete ci-latest --yes --cleanup-tag || true
-          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk installtest-debug.apk tiny-debug.apk \
+          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk installtest-debug.apk tiny-debug.apk installer-debug.apk catalog.json gms.apk gsf.apk vending.apk partnersetup.apk feedback.apk calsync.apk contactsync.apk \
             --title "CI latest ($GITHUB_SHA)" \
             --notes "Automated debug build from $GITHUB_SHA"
 
