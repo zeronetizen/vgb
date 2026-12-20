@@ -543,7 +543,11 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                 return result;
             }
         }
-        return Collections.emptyList();
+        // Implicit intent with no package: resolve across every package
+        // in the space, same as the platform.
+        List<ResolveInfo> all = mComponentResolver.queryActivities(
+                intent, resolvedType, flags, userId);
+        return all == null ? Collections.emptyList() : all;
     }
 
     @Override
