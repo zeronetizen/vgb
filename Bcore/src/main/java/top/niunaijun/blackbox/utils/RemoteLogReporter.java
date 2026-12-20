@@ -184,7 +184,7 @@ public final class RemoteLogReporter {
                     final String since = new SimpleDateFormat("MM-dd HH:mm:ss",
                             Locale.US).format(new Date());
                     Process process = Runtime.getRuntime().exec(new String[]{
-                            "logcat", "-v", "time", "RemoteLog:S", "*:I"});
+                            "logcat", "-v", "time", "-T", "1"});
                     try (BufferedReader reader = new BufferedReader(
                             new InputStreamReader(process.getInputStream(),
                                     StandardCharsets.UTF_8))) {
