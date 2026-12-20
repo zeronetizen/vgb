@@ -6,40 +6,46 @@ import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.preference.PreferenceManager;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 
 /**
- * Remote log link: when the user sets a URL in settings, aggregate runtime
- * summaries are posted to that URL as JSON. Payloads carry exception types,
- * call-site class names, versions and package names only; account data and
- * credential material are never included.
+ * Remote log link, same wire shape as the lspbox log link: log lines go
+ * into a queue and a background thread posts them in batches to the link
+ * as plain text (Content-Type text/plain; charset=utf-8), one line per
+ * entry with an "MM-dd HH:mm:ss" timestamp prefix. The link is also kept
+ * in shared storage (/sdcard/vgb/log-link.txt) so guest-side components
+ * and modules can read it and post their own lines the same way.
+ * Lines carry exception types, call-site class names, versions and
+ * package names only; account data and credential material never leave.
  */
 public final class RemoteLogReporter {
     private static final String TAG = "RemoteLog";
     public static final String KEY_URL = "remote_log_url";
     public static final String KEY_ENABLED = "remote_log_enabled";
-    private static final int MAX_ATTEMPTS = 3;
-    private static final ExecutorService EXEC = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "remote-log");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final File LINK_FILE = new File("/sdcard/vgb/log-link.txt");
+
+    private static final BlockingQueue<String> logQueue = new LinkedBlockingQueue<>();
+    private static volatile boolean logPosterStarted;
 
     private RemoteLogReporter() {
     }
@@ -59,34 +65,112 @@ public final class RemoteLogReporter {
     }
 
     public static void setUrl(Context context, String url) {
-        prefs(context).edit().putString(KEY_URL, url == null ? "" : url.trim()).apply();
-        Slog.d(TAG, "dbg remote log link updated set=" + (url != null && !url.trim().isEmpty()));
+        String value = url == null ? "" : url.trim();
+        prefs(context).edit().putString(KEY_URL, value).apply();
+        writeLinkFile(value);
+        Slog.d(TAG, "dbg remote log link updated set=" + !value.isEmpty());
     }
 
     public static void clear(Context context) {
         prefs(context).edit().remove(KEY_URL).apply();
+        writeLinkFile("");
         Slog.d(TAG, "dbg remote log link cleared");
     }
 
-    /** Queue an aggregate event report; silently dropped when not configured. */
+    /** Keep a shared-storage copy of the link for other components. */
+    private static void writeLinkFile(String link) {
+        new Thread(() -> {
+            try {
+                File dir = LINK_FILE.getParentFile();
+                if (dir != null) dir.mkdirs();
+                Files.write(LINK_FILE.toPath(), link.getBytes(StandardCharsets.UTF_8));
+            } catch (Throwable t) {
+                Slog.w(TAG, "dbg remote log link file write failed err="
+                        + t.getClass().getSimpleName());
+            }
+        }, "remote-log-link-file").start();
+    }
+
+    private static String stamp() {
+        return new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date());
+    }
+
+    private static void postLogLine(String line) {
+        logQueue.offer(line);
+        if (!logPosterStarted) {
+            synchronized (RemoteLogReporter.class) {
+                if (!logPosterStarted) {
+                    logPosterStarted = true;
+                    Thread t = new Thread(RemoteLogReporter::logPosterLoop, "vgb-log-poster");
+                    t.setDaemon(true);
+                    t.start();
+                }
+            }
+        }
+    }
+
+    private static void logPosterLoop() {
+        while (true) {
+            try {
+                String first = logQueue.take();
+                StringBuilder batch = new StringBuilder(first);
+                String next;
+                while ((next = logQueue.poll()) != null) {
+                    batch.append("\n").append(next);
+                }
+                Context context = BlackBoxCore.getContext();
+                if (context == null || !isEnabled(context)) continue;
+                String link = getUrl(context).trim();
+                if (link.isEmpty()) continue;
+                HttpURLConnection conn =
+                        (HttpURLConnection) new URL(link).openConnection();
+                conn.setRequestMethod("POST");
+                conn.setDoOutput(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(30000);
+                conn.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
+                try (OutputStream out = conn.getOutputStream()) {
+                    out.write(batch.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                int code = conn.getResponseCode();
+                conn.disconnect();
+                Slog.d(TAG, "dbg remote log posted code=" + code
+                        + " bytes=" + batch.length());
+            } catch (Throwable t) {
+                Slog.w(TAG, "dbg remote log post failed err="
+                        + t.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private static String headerLine(Context context, String event) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(stamp()).append(" VGB event=").append(event);
+        sb.append(" device=").append(Build.MANUFACTURER).append(' ').append(Build.MODEL);
+        sb.append(" sdk=").append(Build.VERSION.SDK_INT);
+        sb.append(" release=").append(Build.VERSION.RELEASE);
+        try {
+            PackageInfo info = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0);
+            sb.append(" app=").append(context.getPackageName());
+            sb.append(" version=").append(info.versionName);
+            sb.append(" versionCode=").append(info.getLongVersionCode());
+        } catch (Exception ignored) {
+        }
+        return sb.toString();
+    }
+
+    /** Queue an aggregate event as log lines; dropped when not configured. */
     public static void report(String event, Map<String, String> fields) {
         Context context = BlackBoxCore.getContext();
         if (context == null || !isEnabled(context)) return;
-        EXEC.execute(() -> {
-            try {
-                JSONObject body = baseBody(context, event);
-                if (fields != null) {
-                    JSONObject f = new JSONObject();
-                    for (Map.Entry<String, String> e : fields.entrySet()) {
-                        f.put(e.getKey(), e.getValue());
-                    }
-                    body.put("fields", f);
-                }
-                post(context, body);
-            } catch (Exception e) {
-                Slog.w(TAG, "dbg remote log report failed event=" + event + " err=" + e.getClass().getSimpleName());
+        StringBuilder line = new StringBuilder(headerLine(context, event));
+        if (fields != null) {
+            for (Map.Entry<String, String> e : fields.entrySet()) {
+                line.append(' ').append(e.getKey()).append('=').append(e.getValue());
             }
-        });
+        }
+        postLogLine(line.toString());
     }
 
     /** Manual "send now": aggregate summary of recent logcat exceptions. */
@@ -96,35 +180,20 @@ public final class RemoteLogReporter {
             if (onDone != null) onDone.run();
             return;
         }
-        EXEC.execute(() -> {
+        new Thread(() -> {
             try {
-                JSONObject body = baseBody(context, "summary");
-                body.put("caption", caption == null ? "" : caption);
-                body.put("exceptions", aggregateLogcat());
-                post(context, body);
+                postLogLine(headerLine(context, "summary")
+                        + " caption=" + (caption == null ? "" : caption));
+                for (String line : aggregateLogcat()) {
+                    postLogLine(stamp() + " VGB " + line);
+                }
             } catch (Exception e) {
-                Slog.w(TAG, "dbg remote log summary failed err=" + e.getClass().getSimpleName());
+                Slog.w(TAG, "dbg remote log summary failed err="
+                        + e.getClass().getSimpleName());
             } finally {
                 if (onDone != null) onDone.run();
             }
-        });
-    }
-
-    private static JSONObject baseBody(Context context, String event) throws Exception {
-        JSONObject body = new JSONObject();
-        body.put("event", event);
-        body.put("ts", System.currentTimeMillis());
-        body.put("device", Build.MANUFACTURER + " " + Build.MODEL);
-        body.put("sdk", Build.VERSION.SDK_INT);
-        body.put("release", Build.VERSION.RELEASE);
-        try {
-            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            body.put("appPackage", context.getPackageName());
-            body.put("appVersion", info.versionName);
-            body.put("appVersionCode", info.getLongVersionCode());
-        } catch (Exception ignored) {
-        }
-        return body;
+        }, "remote-log-summary").start();
     }
 
     private static final Pattern EXCEPTION = Pattern.compile(
@@ -133,7 +202,7 @@ public final class RemoteLogReporter {
             "at\\s+([a-zA-Z_$][\\w$.]*)\\.[a-zA-Z_$<>][\\w$<>]*\\(");
 
     /** Count exception types and their first call-site class; no raw lines leave. */
-    static JSONArray aggregateLogcat() {
+    static List<String> aggregateLogcat() {
         Map<String, Integer> counts = new LinkedHashMap<>();
         Map<String, String> sites = new LinkedHashMap<>();
         try {
@@ -162,55 +231,19 @@ public final class RemoteLogReporter {
         } catch (Exception e) {
             Slog.w(TAG, "dbg logcat aggregate failed err=" + e.getClass().getSimpleName());
         }
-        JSONArray out = new JSONArray();
+        List<String> out = new ArrayList<>();
         counts.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                 .limit(30)
                 .forEach(e -> {
-                    try {
-                        JSONObject item = new JSONObject();
-                        item.put("type", e.getKey());
-                        item.put("count", e.getValue());
-                        String site = sites.get(e.getKey());
-                        if (site != null) item.put("site", site);
-                        out.put(item);
-                    } catch (Exception ignored) {
-                    }
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("exception type=").append(e.getKey());
+                    sb.append(" count=").append(e.getValue());
+                    String site = sites.get(e.getKey());
+                    if (site != null) sb.append(" site=").append(site);
+                    out.add(sb.toString());
                 });
+        if (out.isEmpty()) out.add("exception none");
         return out;
-    }
-
-    private static void post(Context context, JSONObject body) {
-        String url = getUrl(context);
-        if (url == null || url.trim().isEmpty()) return;
-        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            HttpURLConnection conn = null;
-            try {
-                conn = (HttpURLConnection) new URL(url.trim()).openConnection();
-                conn.setRequestMethod("POST");
-                conn.setConnectTimeout(8000);
-                conn.setReadTimeout(8000);
-                conn.setDoOutput(true);
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write(payload);
-                }
-                int code = conn.getResponseCode();
-                Slog.d(TAG, "dbg remote log posted attempt=" + attempt + " code=" + code
-                        + " bytes=" + payload.length);
-                if (code >= 200 && code < 300) return;
-            } catch (Exception e) {
-                Slog.w(TAG, "dbg remote log post failed attempt=" + attempt
-                        + " err=" + e.getClass().getSimpleName());
-            } finally {
-                if (conn != null) conn.disconnect();
-            }
-            try {
-                Thread.sleep(1000L * attempt);
-            } catch (InterruptedException ignored) {
-                return;
-            }
-        }
     }
 }
