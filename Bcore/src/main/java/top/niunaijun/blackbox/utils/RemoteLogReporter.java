@@ -181,8 +181,13 @@ public final class RemoteLogReporter {
                         Thread.sleep(5000);
                         continue;
                     }
-                    Process process = Runtime.getRuntime().exec(
-                            new String[]{"logcat", "-v", "time", "-T", "1"});
+                    String since = new SimpleDateFormat("MM-dd HH:mm:ss.000",
+                            Locale.US).format(new Date());
+                    Process process = Runtime.getRuntime().exec(new String[]{
+                            "logcat", "-v", "time", "-T", since,
+                            "AndroidRuntime:E", "Finsky:I", "Authenticator:I",
+                            "AccountManager:I", "BlackBox:I", "RemoteLog:S",
+                            "*:W"});
                     try (BufferedReader reader = new BufferedReader(
                             new InputStreamReader(process.getInputStream(),
                                     StandardCharsets.UTF_8))) {
@@ -194,10 +199,7 @@ public final class RemoteLogReporter {
                             }
                             if (logQueue.size() > 4000) continue;
                             postLogLine(stamp() + " VGBLC " + line);
-                            if (++sent % 200 == 0) {
-                                Context c = BlackBoxCore.getContext();
-                                if (c == null || !isEnabled(c)) break;
-                            }
+                            sent++;
                         }
                     }
                     process.destroy();
