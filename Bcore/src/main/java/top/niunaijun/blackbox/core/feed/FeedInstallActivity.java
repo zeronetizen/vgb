@@ -37,8 +37,10 @@ public class FeedInstallActivity extends Activity {
     public static final String ACTION_RESULT = "top.niunaijun.blackbox.action.FEED_RESULT";
 
     /** Signing certificate of the verified Google component packages. */
-    private static final String GOOGLE_CERT_SHA256 =
-            "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83";
+    private static final java.util.Set<String> GOOGLE_CERT_SHA256 = new java.util.HashSet<>(
+            java.util.Arrays.asList(
+                    "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+                    "7ce83c1b71f3d572fed04c8d40c5cb10ff75e6d87d9df6fbd53f0468c2905053"));
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -148,7 +150,7 @@ public class FeedInstallActivity extends Activity {
                 byte[] digest = MessageDigest.getInstance("SHA-256").digest(signer.toByteArray());
                 StringBuilder sb = new StringBuilder();
                 for (byte b : digest) sb.append(String.format("%02x", b));
-                if (GOOGLE_CERT_SHA256.equals(sb.toString())) return true;
+                if (GOOGLE_CERT_SHA256.contains(sb.toString())) return true;
             }
         } catch (Exception e) {
             Slog.w(TAG, "dbg signer check failed err=" + e.getClass().getSimpleName());
