@@ -533,7 +533,7 @@ public class BActivityThread extends IBActivityThread.Stub {
                         String appClass = applicationInfo.className;
                         Class<?> cls = appClass != null
                                 ? Class.forName(appClass, false,
-                                        BRLoadedApk.get(loadedApk).getClassLoader())
+                                        getClassLoader(applicationInfo))
                                 : Application.class;
                         application = android.app.Instrumentation.newApplication(
                                 cls, packageContext);
