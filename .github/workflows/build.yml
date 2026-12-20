@@ -39,7 +39,7 @@ jobs:
           FEATURE=$(find tinyfeature/build/outputs/apk -name '*.apk' | head -n 1)
           echo "feature apk: $FEATURE"
           cp "$FEATURE" installtest/src/main/assets/tiny-feature.apk
-          ./gradlew :app:assembleDebug :probe:assembleDebug :credtest:assembleDebug :modtest:assembleDebug :installtest:assembleDebug :installer:assembleDebug --stacktrace 2>&1 | tee -a build.log
+          BUILD_SHA=$GITHUB_SHA ./gradlew :app:assembleDebug :probe:assembleDebug :credtest:assembleDebug :modtest:assembleDebug :installtest:assembleDebug :installer:assembleDebug --stacktrace 2>&1 | tee -a build.log
 
 
       - name: Fetch component packages

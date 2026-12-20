@@ -12,7 +12,7 @@ ext {
 
     minSdk = 26
     versionCode = 400
-    versionName = "4.0.0"
+    versionName = System.getenv("BUILD_SHA") ? "4.0.0+" + System.getenv("BUILD_SHA").take(7) : "4.0.0"
     xVersion = '1.1.0'
     hiddenApiBypass = '4.3'
 }
