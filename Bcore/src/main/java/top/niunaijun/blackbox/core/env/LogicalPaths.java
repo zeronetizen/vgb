@@ -83,6 +83,15 @@ public class LogicalPaths {
                         + path.substring(logicalDe.length());
             }
         }
+        if (packageName != null) {
+            String logicalApp = "/data/app/" + packageName;
+            if (path.equals(logicalApp)
+                    || path.startsWith(logicalApp + "/")) {
+                return BEnvironment.getAppDir(packageName)
+                        .getAbsolutePath()
+                        + path.substring(logicalApp.length());
+            }
+        }
         String logicalExternal = externalRoot(userId).getAbsolutePath();
         if (path.equals(logicalExternal) || path.startsWith(logicalExternal + "/")) {
             return BEnvironment.getExternalUserDir(userId).getAbsolutePath()

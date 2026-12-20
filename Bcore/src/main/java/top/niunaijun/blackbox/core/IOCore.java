@@ -218,6 +218,26 @@ public class IOCore {
                 blackRule.add("/sdcard/Pictures");
                 blackRule.add(String.format("/storage/emulated/%d/Pictures", systemUserId));
             }
+            // Package code paths answer in logical /data/app
+            // shape; opening them (resources, archive reads)
+            // must land on the real space copy, for this package
+            // and every other space package.
+            try {
+                for (ApplicationInfo spaceApp : BlackBoxCore
+                        .getBPackageManager().getInstalledApplications(
+                                0, BlackBoxCore.getUserId())) {
+                    if (spaceApp == null || spaceApp.packageName == null) {
+                        continue;
+                    }
+                    rule.put("/data/app/" + spaceApp.packageName,
+                            BEnvironment.getAppDir(spaceApp.packageName)
+                                    .getAbsolutePath());
+                }
+            } catch (Throwable ignored) {
+                rule.put("/data/app/" + packageName,
+                        BEnvironment.getAppDir(packageName)
+                                .getAbsolutePath());
+            }
             if (BlackBoxCore.get().isHideRoot()) {
                 hideRoot(rule);
             }
