@@ -40,10 +40,53 @@ public class ModTestEntry implements ModuleEntry {
                     params.setResult("on:modtest");
                 }
             });
+        } else if ("com.google.android.gms".equals(context.guestPackageName())) {
+            installAuthDiag(context);
         } else {
             installImageDiag(context);
         }
         Log.d(TAG, "dbg onLoad done guest=" + context.guestPackageName());
+    }
+
+    private void installAuthDiag(ModuleContext context) {
+        String[][] targets = {
+                {"juh", "a", "boolean"},
+                {"juh", "b", "boolean"},
+                {"juh", "c", "com.google.android.gms.auth.frp.FrpSnapshot"},
+                {"juh", "d"},
+                {"juh", "e"},
+                {"com.google.android.gms.auth.uiflows.addaccount.PreAddAccountChimeraActivity",
+                        "g", "boolean"},
+                {"com.google.android.gms.auth.uiflows.addaccount.PreAddAccountChimeraActivity",
+                        "onLoadFinished", "com.google.android.chimera.Loader",
+                        "android.os.Bundle"},
+        };
+        for (String[] t : targets) {
+            try {
+                String[] params = java.util.Arrays.copyOfRange(t, 2, t.length);
+                Method m = context.findMethod(t[0], t[1], params);
+                final String label = t[0] + "." + t[1];
+                context.replace(m, new MethodCallback() {
+                    @Override
+                    public void before(CallParams p) {
+                        Object state = "juh".equals(t[0]) ? p.thisObject : null;
+                        Log.d(TAG, "dbg authState before " + label
+                                + " args=" + java.util.Arrays.toString(p.args)
+                                + (state == null ? "" : " fields a=" + field(state, "a")
+                                + " b=" + field(state, "b") + " c=" + describe(field(state, "c"))
+                                + " e=" + field(state, "e") + " f=" + describe(field(state, "f"))
+                                + " g=" + field(state, "g") + " h=" + field(state, "h")));
+                    }
+                    @Override
+                    public void after(CallParams p) {
+                        Log.d(TAG, "dbg authState after " + label);
+                    }
+                });
+                Log.d(TAG, "dbg authDiag installed " + label);
+            } catch (Throwable e) {
+                Log.d(TAG, "dbg authDiag failed " + t[0] + "." + t[1] + " " + e);
+            }
+        }
     }
 
     private void installImageDiag(ModuleContext context) {
