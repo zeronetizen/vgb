@@ -52,27 +52,14 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
         
         
         
-        if ("call".equals(methodName)) {
-            
-            AttributionSourceUtils.fixAttributionSourceInArgs(args);
-        } else {
-            
-            if (args != null && args.length > 0) {
-                for (int i = 0; i < args.length; i++) {
-                    Object arg = args[i];
-                    if (arg instanceof String) {
-                        String strArg = (String) arg;
-                        
-                        if (!isSystemProviderAuthority(strArg)) {
-                            
-                            args[i] = mAppPkg;
-                        }
-                    }
-                }
-                
-                AttributionSourceUtils.fixAttributionSourceInArgs(args);
-            }
+        // Only the leading calling-package argument is rewritten to
+        // the host package. Later string arguments carry authority,
+        // method, or mime type values and must pass through intact.
+        if (args != null && args.length > 0 && args[0] instanceof String
+                && !isSystemProviderAuthority((String) args[0])) {
+            args[0] = mAppPkg;
         }
+        AttributionSourceUtils.fixAttributionSourceInArgs(args);
         
         
         methodName = method.getName();
