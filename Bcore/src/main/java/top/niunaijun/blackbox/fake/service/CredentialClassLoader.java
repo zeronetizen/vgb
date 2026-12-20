@@ -98,6 +98,15 @@ public class CredentialClassLoader extends ClassLoader {
                 dexPath.append(split);
             }
         }
+        if (ai.sharedLibraryFiles != null) {
+            for (String lib : ai.sharedLibraryFiles) {
+                if (lib == null || lib.isEmpty()) continue;
+                if (dexPath.length() > 0) {
+                    dexPath.append(File.pathSeparator);
+                }
+                dexPath.append(lib);
+            }
+        }
         ClassLoader boot = original == null ? null
                 : original.getParent();
         CredentialClassLoader parent = new CredentialClassLoader(boot);

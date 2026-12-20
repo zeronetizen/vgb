@@ -433,6 +433,20 @@ public class BActivityThread extends IBActivityThread.Stub {
                     + packageName + ": " + t);
         }
 
+        // Shared library jars (standard uses-library semantics)
+        // must be visible to the guest loader before guest code
+        // runs; the platform loader for a space package does not
+        // always carry them.
+        try {
+            top.niunaijun.blackbox.utils.SharedLibraryLoader.append(
+                    BRLoadedApk.get(loadedApk).getClassLoader(),
+                    applicationInfo.sharedLibraryFiles,
+                    new File(packageContext.getCacheDir(), "shared-lib"));
+        } catch (Throwable t) {
+            Slog.w(TAG, "shared library append failed for "
+                    + packageName + ": " + t);
+        }
+
         // Module store entries for this guest load now: the guest
         // class loader is ready and the guest application object has
         // not been created yet, so entry callbacks are in place
@@ -557,6 +571,12 @@ public class BActivityThread extends IBActivityThread.Stub {
             flipContextDirs(mInitialApplication, "application");
             installProviders(mInitialApplication, bindData.processName, bindData.providers);
 
+            Slog.d(TAG, "guest application ready pkg=" + packageName
+                    + " process=" + processName
+                    + " class=" + application.getClass().getName()
+                    + " baseContext=" + (application.getBaseContext() != null)
+                    + " sharedLibs=" + java.util.Arrays.toString(
+                            applicationInfo.sharedLibraryFiles));
             onBeforeApplicationOnCreate(packageName, processName, application);
             AppInstrumentation.get().callApplicationOnCreate(application);
             onAfterApplicationOnCreate(packageName, processName, application);

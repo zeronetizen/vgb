@@ -434,7 +434,7 @@ public class PackageManagerCompat {
                 BRApplicationInfoN.get(ai)._set_credentialProtectedDataDir(ai.dataDir);
             }
         }
-        fixJar(ai);
+        fixJar(ai, p);
         return ai;
     }
 
@@ -449,7 +449,7 @@ public class PackageManagerCompat {
         return true;
     }
 
-    private static void fixJar(ApplicationInfo info) {
+    private static void fixJar(ApplicationInfo info, BPackage p) {
         String APACHE_LEGACY_JAR = "/system/framework/org.apache.http.legacy.boot.jar";
         String APACHE_LEGACY_JAR_Q = "/system/framework/org.apache.http.legacy.jar";
         Set<String> sharedLibraryFileList = new HashSet<>();
@@ -467,6 +467,26 @@ public class PackageManagerCompat {
 
 
 
+        // Declared uses-library entries resolve to framework
+        // jars the same way the platform resolves them for a
+        // native install.
+        java.util.List<String> declared = new java.util.ArrayList<>();
+        if (p.usesLibraries != null) declared.addAll(p.usesLibraries);
+        if (p.usesOptionalLibraries != null) {
+            declared.addAll(p.usesOptionalLibraries);
+        }
+        String[] roots = {"/system/framework/", "/system_ext/framework/",
+                "/product/framework/", "/vendor/framework/"};
+        for (String name : declared) {
+            if (name == null || name.isEmpty()) continue;
+            for (String root : roots) {
+                java.io.File jar = new java.io.File(root + name + ".jar");
+                if (jar.exists()) {
+                    sharedLibraryFileList.add(jar.getAbsolutePath());
+                    break;
+                }
+            }
+        }
         info.sharedLibraryFiles = sharedLibraryFileList.toArray(new String[]{});
     }
 
