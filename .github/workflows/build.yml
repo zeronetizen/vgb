@@ -47,6 +47,7 @@ jobs:
           set -e
           mkdir -p gapps
           fetch() { curl -fsSL -o "gapps/$1.zip" "$2"; }
+          fetch mtg11 https://github.com/MindTheGapps/11.0.0-arm64/releases/download/MindTheGapps-11.0.0-arm64-20230922_081122/MindTheGapps-11.0.0-arm64-20230922_081122.zip
           fetch mtg14 https://github.com/MindTheGapps/14.0.0-arm64/releases/download/MindTheGapps-14.0.0-arm64-20250203_200051/MindTheGapps-14.0.0-arm64-20250203_200051.zip
           fetch mtg13 https://github.com/MindTheGapps/13.0.0-arm64/releases/download/MindTheGapps-13.0.0-arm64-20231025_200931/MindTheGapps-13.0.0-arm64-20231025_200931.zip
           fetch mtg15 https://github.com/MindTheGapps/15.0.0-arm64/releases/download/MindTheGapps-15.0.0-arm64-20250812_214357/MindTheGapps-15.0.0-arm64-20250812_214357.zip
@@ -63,6 +64,13 @@ jobs:
           extract mtg13 'GoogleFeedback\.apk$|Feedback\.apk$' feedback.apk
           extract mtg13 'GoogleCalendarSyncAdapter\.apk$|CalendarSync.*\.apk$' calsync.apk
           extract mtg13 'GoogleContactsSyncAdapter\.apk$|ContactsSync.*\.apk$' contactsync.apk
+          extract mtg11 'PrebuiltGmsCore\.apk$' gms-11.apk
+          extract mtg11 'GoogleServicesFramework\.apk$' gsf-11.apk
+          extract mtg11 'Phonesky\.apk$' vending-11.apk
+          extract mtg11 'PartnerSetupPrebuilt\.apk$' partnersetup-11.apk
+          extract mtg11 'GoogleFeedback\.apk$' feedback-11.apk
+          extract mtg11 'GoogleCalendarSyncAdapter\.apk$' calsync-11.apk
+          extract mtg11 'GoogleContactsSyncAdapter\.apk$' contactsync-11.apk
           ls -la gms.apk gsf.apk vending.apk partnersetup.apk feedback.apk calsync.apk contactsync.apk
           sha256sum gms.apk gsf.apk vending.apk
 
@@ -92,7 +100,7 @@ jobs:
           cp "$INSTALLER" installer-debug.apk
           python3 tools/make_catalog.py .
           gh release delete ci-latest --yes --cleanup-tag || true
-          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk installtest-debug.apk tiny-debug.apk installer-debug.apk catalog.json gms.apk gsf.apk vending.apk partnersetup.apk feedback.apk calsync.apk contactsync.apk \
+          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk installtest-debug.apk tiny-debug.apk installer-debug.apk catalog.json gms.apk gsf.apk vending.apk partnersetup.apk feedback.apk calsync.apk contactsync.apk gms-11.apk gsf-11.apk vending-11.apk partnersetup-11.apk feedback-11.apk calsync-11.apk contactsync-11.apk \
             --title "CI latest ($GITHUB_SHA)" \
             --notes "Automated debug build from $GITHUB_SHA"
 

@@ -32,7 +32,12 @@
       "versionName": "23.25.18",
       "url": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/gms.apk",
       "sha256": "",
-      "size": 0
+      "size": 0,
+      "url11": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/gms-11.apk",
+      "versionName11": "20.45.16",
+      "versionCode11": 204516046,
+      "size11": 0,
+      "sha256_11": ""
     },
     {
       "id": "gsf",
@@ -44,7 +49,12 @@
       "versionName": "13-8768315",
       "url": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/gsf.apk",
       "sha256": "",
-      "size": 0
+      "size": 0,
+      "url11": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/gsf-11.apk",
+      "versionName11": "11",
+      "versionCode11": 30,
+      "size11": 0,
+      "sha256_11": ""
     },
     {
       "id": "vending",
@@ -56,7 +66,12 @@
       "versionName": "41.9.17-31",
       "url": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/vending.apk",
       "sha256": "",
-      "size": 0
+      "size": 0,
+      "url11": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/vending-11.apk",
+      "versionName11": "20.4.33-all",
+      "versionCode11": 82043300,
+      "size11": 0,
+      "sha256_11": ""
     },
     {
       "id": "partnersetup",
@@ -68,7 +83,12 @@
       "versionName": "13",
       "url": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/partnersetup.apk",
       "sha256": "",
-      "size": 0
+      "size": 0,
+      "url11": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/partnersetup-11.apk",
+      "versionName11": "100.316795284",
+      "versionCode11": 1114,
+      "size11": 0,
+      "sha256_11": ""
     },
     {
       "id": "feedback",
@@ -80,7 +100,12 @@
       "versionName": "13",
       "url": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/feedback.apk",
       "sha256": "",
-      "size": 0
+      "size": 0,
+      "url11": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/feedback-11.apk",
+      "versionName11": "11",
+      "versionCode11": 30,
+      "size11": 0,
+      "sha256_11": ""
     },
     {
       "id": "calsync",
@@ -92,7 +117,12 @@
       "versionName": "13",
       "url": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/calsync.apk",
       "sha256": "",
-      "size": 0
+      "size": 0,
+      "url11": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/calsync-11.apk",
+      "versionName11": "5.2.3",
+      "versionCode11": 2015080710,
+      "size11": 0,
+      "sha256_11": ""
     },
     {
       "id": "contactsync",
@@ -104,7 +134,12 @@
       "versionName": "13",
       "url": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/contactsync.apk",
       "sha256": "",
-      "size": 0
+      "size": 0,
+      "url11": "https://github.com/zeronetizen/vgb/releases/download/ci-latest/contactsync-11.apk",
+      "versionName11": "11",
+      "versionCode11": 30,
+      "size11": 0,
+      "sha256_11": ""
     },
     {
       "id": "probe",

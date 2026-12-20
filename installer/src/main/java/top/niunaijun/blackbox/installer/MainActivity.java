@@ -227,6 +227,15 @@ public class MainActivity extends Activity {
             e.size = o.optLong("size", 0);
             e.kind = o.optString("kind", "host");
             e.systemInstall = o.optBoolean("systemInstall", false);
+            // Component builds for newer hosts declare minSdk above
+            // older hosts; use the Android 11 variant there.
+            if (Build.VERSION.SDK_INT < 33 && o.has("url11")) {
+                e.versionName = o.optString("versionName11", e.versionName);
+                e.versionCode = o.optLong("versionCode11", e.versionCode);
+                e.url = o.getString("url11");
+                e.sha256 = o.optString("sha256_11", e.sha256);
+                e.size = o.optLong("size11", e.size);
+            }
             e.fileName = e.id + ".apk";
             entries.add(e);
         }

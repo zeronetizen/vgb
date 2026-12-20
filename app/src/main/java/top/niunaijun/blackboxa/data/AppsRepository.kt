@@ -124,6 +124,8 @@ class AppsRepository {
                         )
                     }
                 }
+                Log.d(TAG, "previewInstallList: host=" + installedApplications.size +
+                        " shown=" + installedList.size)
                 this.mInstalledList.clear()
                 this.mInstalledList.addAll(installedList)
             }

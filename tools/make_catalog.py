@@ -27,6 +27,12 @@ def main():
         entry["url"] = BASE + asset
         entry["size"] = os.path.getsize(path)
         entry["sha256"] = sha256(path)
+        if "asset11" in entry:
+            asset11 = entry.pop("asset11")
+            path11 = os.path.join(asset_dir, asset11)
+            entry["url11"] = BASE + asset11
+            entry["size11"] = os.path.getsize(path11)
+            entry["sha256_11"] = sha256(path11)
         if entry["id"] == "vgb" and sha:
             entry["versionName"] = entry["versionName"] + "+" + sha
     with open(os.path.join(asset_dir, "catalog.json"), "w", encoding="utf-8") as fh:
