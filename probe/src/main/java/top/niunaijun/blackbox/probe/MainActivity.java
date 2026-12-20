@@ -298,10 +298,12 @@ public class MainActivity extends Activity {
                 ? "created" : "null");
         put(gms, "verifierPublicSigned", () -> com.google.android.gms.common
                 .GoogleSignatureVerifier.getInstance(this)
-                .isGooglePublicSignedPackage("com.google.android.gms"));
+                .isGooglePublicSignedPackage(getPackageManager()
+                        .getPackageInfo("com.google.android.gms",
+                                PackageManager.GET_SIGNATURES)));
         put(gms, "verifierOrPlatformSigned", () -> com.google.android.gms.common
                 .GoogleSignatureVerifier.getInstance(this)
-                .isGoogleOrPlatformSignedPackage("com.google.android.gms"));
+                .isPackageGoogleSigned("com.google.android.gms"));
         put(gms, "dynamiteCertificates", () -> {
             try {
                 com.google.android.gms.dynamite.DynamiteModule module =
