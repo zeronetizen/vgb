@@ -318,6 +318,27 @@ public class MainActivity extends Activity {
                 return "error:" + t.getClass().getSimpleName() + ":" + t.getMessage();
             }
         });
+        put(gms, "gmsPackageContext", () -> {
+            try {
+                android.content.Context ctx = createPackageContext(
+                        "com.google.android.gms",
+                        android.content.Context.CONTEXT_INCLUDE_CODE
+                                | android.content.Context.CONTEXT_IGNORE_SECURITY);
+                String loader = String.valueOf(ctx.getClassLoader());
+                String impl;
+                try {
+                    Class<?> c = ctx.getClassLoader().loadClass(
+                            "com.google.android.gms.chimera.container.DynamiteLoaderImpl");
+                    impl = "loaded:" + c.getName();
+                } catch (Throwable t) {
+                    impl = "error:" + t.getClass().getSimpleName() + ":" + t.getMessage();
+                }
+                return ctx.getPackageName() + " loader=" + loader + " impl=" + impl
+                        + " sourceDir=" + ctx.getApplicationInfo().sourceDir;
+            } catch (Throwable t) {
+                return "error:" + t.getClass().getSimpleName() + ":" + t.getMessage();
+            }
+        });
         put(gms, "googleAccountTypePresent", () -> {
             for (android.accounts.AuthenticatorDescription d
                     : AccountManager.get(this).getAuthenticatorTypes()) {
