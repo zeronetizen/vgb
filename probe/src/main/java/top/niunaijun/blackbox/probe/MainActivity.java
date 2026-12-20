@@ -347,6 +347,16 @@ public class MainActivity extends Activity {
                 return sb.toString();
             }
         });
+        put(gms, "chimeraProvider", () -> {
+            android.content.pm.ProviderInfo pi = getPackageManager()
+                    .resolveContentProvider("com.google.android.gms.chimera", 0);
+            return pi == null ? "null" : pi.packageName + "/" + pi.name
+                    + " flags=" + (pi.applicationInfo == null ? -1
+                            : pi.applicationInfo.flags);
+        });
+        put(gms, "availabilityLight", () -> com.google.android.gms.common
+                .GoogleApiAvailabilityLight.getInstance()
+                .isGooglePlayServicesAvailable(this, 10000000));
         put(gms, "googleAccountTypePresent", () -> {
             for (android.accounts.AuthenticatorDescription d
                     : AccountManager.get(this).getAuthenticatorTypes()) {
