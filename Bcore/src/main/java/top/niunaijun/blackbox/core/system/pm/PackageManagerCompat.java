@@ -145,6 +145,44 @@ public class PackageManagerCompat {
         }
     }
 
+    // Full signing details parsed from the package file, cached per
+    // path. The stored record only keeps current signers.
+    private static PackageParser.SigningDetails parsedSigningDetails(BPackage p) {
+        try {
+            if (p.baseCodePath == null) return null;
+            PackageParser.SigningDetails parsed = sSigningCache.get(p.baseCodePath);
+            if (parsed == null) {
+                java.io.File apk = new java.io.File(p.baseCodePath);
+                if (!apk.exists()) return null;
+                PackageParser parser = PackageParserCompat.createParser(apk);
+                PackageParser.Package parsedPkg =
+                        PackageParserCompat.parsePackage(parser, apk, 0);
+                PackageParserCompat.collectCertificates(parser, parsedPkg,
+                        PackageManager.GET_SIGNING_CERTIFICATES);
+                parsed = parsedPkg.mSigningDetails;
+                if (parsed != null) {
+                    sSigningCache.put(p.baseCodePath, parsed);
+                }
+            }
+            return parsed;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    // Legacy signature answers follow platform semantics: for a
+    // rotated signer the oldest certificate in the lineage is
+    // answered, so long-standing verifiers keep matching.
+    private static android.content.pm.Signature[] legacySignatures(BPackage p) {
+        PackageParser.SigningDetails parsed = parsedSigningDetails(p);
+        if (parsed != null && parsed.pastSigningCertificates != null
+                && parsed.pastSigningCertificates.length > 1) {
+            return new android.content.pm.Signature[]{
+                    parsed.pastSigningCertificates[0]};
+        }
+        return p.mSignatures;
+    }
+
     public static PackageInfo generatePackageInfo(BPackageSettings ps, int flags, BPackageUserState state, int userId) {
         if (ps == null) {
             return null;
@@ -304,7 +342,7 @@ public class PackageManagerCompat {
         }
         if ((flags & PackageManager.GET_SIGNATURES) != 0) {
             if (base == null) {
-                pi.signatures = p.mSignatures;
+                pi.signatures = legacySignatures(p);
             } else {
                 pi.signatures = base.signatures;
             }
