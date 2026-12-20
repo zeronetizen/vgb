@@ -148,13 +148,6 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String resolvedType = (String) args[1];
             int flags = MethodParameterUtils.toInt(args[2]);
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, flags, resolvedType, BlackBoxCore.getUserId());
-            if (intent != null && intent.getAction() != null
-                    && (intent.getAction().contains("checkin")
-                    || intent.getAction().contains("phenotype"))) {
-                android.util.Log.d("IPackageManagerProxy", "dbg resolveService intent=" + intent
-                        + " flags=" + flags + " resolved=" + (resolveInfo == null ? "null"
-                        : resolveInfo.serviceInfo.packageName + "/" + resolveInfo.serviceInfo.name));
-            }
             if (resolveInfo != null) {
                 return logicalPaths(resolveInfo);
             }
@@ -407,12 +400,6 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             Integer flags = MethodParameterUtils.getFirstParam(args, Integer.class);
             List<ResolveInfo> resolves = BlackBoxCore.getBPackageManager()
                     .queryIntentServices(intent, flags, BActivityThread.getUserId());
-            if (intent != null && intent.getAction() != null
-                    && (intent.getAction().contains("checkin")
-                    || intent.getAction().contains("phenotype"))) {
-                android.util.Log.d("IPackageManagerProxy", "dbg queryIntentServices intent=" + intent
-                        + " flags=" + flags + " count=" + (resolves == null ? "null" : resolves.size()));
-            }
             if (resolves != null) {
                 for (ResolveInfo ri : resolves) logicalPaths(ri);
             }

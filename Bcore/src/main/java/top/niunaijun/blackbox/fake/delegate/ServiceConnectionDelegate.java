@@ -54,8 +54,6 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
     }
 
     public void connected(ComponentName name, IBinder service, boolean dead) throws RemoteException {
-        android.util.Log.d("ActivityManagerStub", "dbg serviceConnected component=" + mComponentName
-                + " name=" + name + " service=" + service + " dead=" + dead);
         if (BuildCompat.isOreo()) {
             BRIServiceConnectionO.get(mConn).connected(mComponentName, service, dead);
         } else {
