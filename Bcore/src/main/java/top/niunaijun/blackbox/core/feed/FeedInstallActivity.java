@@ -93,7 +93,10 @@ public class FeedInstallActivity extends Activity {
         PackageInfo info = getPackageManager().getPackageArchiveInfo(
                 apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
         if (info == null) {
-            reply(intent, false, "unreadable package", null);
+            info = getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        }
+        if (info == null) {
+            reply(intent, false, "unreadable package bytes=" + apk.length(), null);
             return;
         }
         String pkg = info.packageName;
