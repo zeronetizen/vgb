@@ -205,7 +205,8 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
 
             BPackageSettings bPackageSettings = new BPackageSettings(packageSettingsIn);
             bPackageSettings.pkg.mExtras = bPackageSettings;
-            if (bPackageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
+            if (bPackageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM)
+                    && !bPackageSettings.installOption.isFlag(InstallOption.FLAG_STORAGE)) {
                 PackageInfo packageInfo;
                 try {
                     packageInfo = BlackBoxCore.getPackageManager().getPackageInfo(packageName, PackageManager.GET_META_DATA);

@@ -18,6 +18,14 @@ public class InstallOption implements Parcelable {
         return installOption;
     }
 
+    // Component package fed from a file: keep an own copy in the space
+    // (host may not have the package at all) with system marking.
+    public static InstallOption installBySystemFile() {
+        InstallOption installOption = new InstallOption();
+        installOption.flags = installOption.flags | FLAG_SYSTEM | FLAG_STORAGE;
+        return installOption;
+    }
+
     public static InstallOption installByStorage() {
         InstallOption installOption = new InstallOption();
         installOption.flags = installOption.flags | FLAG_STORAGE;

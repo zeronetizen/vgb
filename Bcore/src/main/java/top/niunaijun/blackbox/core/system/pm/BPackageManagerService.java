@@ -146,7 +146,8 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             ps = mPackages.get(packageName);
         }
         if (ps == null || ps.installOption == null
-                || !ps.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
+                || !ps.installOption.isFlag(InstallOption.FLAG_SYSTEM)
+                || ps.installOption.isFlag(InstallOption.FLAG_STORAGE)) {
             return;
         }
         try {
@@ -781,7 +782,8 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             }
             result.packageName = aPackage.packageName;
 
-            if (option.isFlag(InstallOption.FLAG_SYSTEM)) {
+            if (option.isFlag(InstallOption.FLAG_SYSTEM)
+                    && !option.isFlag(InstallOption.FLAG_STORAGE)) {
                 aPackage.applicationInfo = BlackBoxCore.getPackageManager().getPackageInfo(aPackage.packageName, 0).applicationInfo;
             }
             BPackageSettings bPackageSettings = mSettings.getPackageLPw(aPackage.packageName, aPackage, option);
