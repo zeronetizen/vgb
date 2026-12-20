@@ -482,6 +482,19 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         return Collections.emptyList();
     }
 
+
+    public List<ResolveInfo> queryIntentServices(Intent intent, int flags, int userId) {
+        try {
+            IBPackageManagerService service = getService();
+            if (service != null) {
+                return service.queryIntentServices(intent, flags, userId);
+            }
+        } catch (RemoteException e) {
+            Log.e(TAG, "RemoteException in queryIntentServices", e);
+        }
+        return Collections.emptyList();
+    }
+
     public List<ProviderInfo> queryContentProviders(String processName, int uid, int flags, int userId) {
         try {
             IBPackageManagerService service = getService();

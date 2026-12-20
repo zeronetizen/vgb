@@ -366,6 +366,50 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
     }
 
+
+    @ProxyMethod("queryIntentActivities")
+    public static class QueryIntentActivities extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Intent intent = MethodParameterUtils.getFirstParam(args, Intent.class);
+            String type = MethodParameterUtils.getFirstParam(args, String.class);
+            Integer flags = MethodParameterUtils.getFirstParam(args, Integer.class);
+            List<ResolveInfo> resolves = BlackBoxCore.getBPackageManager()
+                    .queryIntentActivities(intent, flags, type, BActivityThread.getUserId());
+            if (resolves != null) {
+                for (ResolveInfo ri : resolves) logicalPaths(ri);
+            }
+            Slog.d(TAG, "queryIntentActivities action="
+                    + (intent == null ? null : intent.getAction())
+                    + " pkg=" + (intent == null ? null : intent.getPackage())
+                    + " flags=" + flags + " count="
+                    + (resolves == null ? -1 : resolves.size()));
+            if (BuildCompat.isN()) {
+                return ParceledListSliceCompat.create(resolves);
+            }
+            return resolves;
+        }
+    }
+
+    @ProxyMethod("queryIntentServices")
+    public static class QueryIntentServices extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Intent intent = MethodParameterUtils.getFirstParam(args, Intent.class);
+            String type = MethodParameterUtils.getFirstParam(args, String.class);
+            Integer flags = MethodParameterUtils.getFirstParam(args, Integer.class);
+            List<ResolveInfo> resolves = BlackBoxCore.getBPackageManager()
+                    .queryIntentServices(intent, flags, BActivityThread.getUserId());
+            if (resolves != null) {
+                for (ResolveInfo ri : resolves) logicalPaths(ri);
+            }
+            if (BuildCompat.isN()) {
+                return ParceledListSliceCompat.create(resolves);
+            }
+            return resolves;
+        }
+    }
+
     @ProxyMethod("resolveContentProvider")
     public static class ResolveContentProvider extends MethodHook {
         @Override
