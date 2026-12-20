@@ -296,6 +296,26 @@ public class MainActivity extends Activity {
                 + GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this));
         put(gms, "locationClient", () -> LocationServices.getFusedLocationProviderClient(this) != null
                 ? "created" : "null");
+        put(gms, "verifierPublicSigned", () -> com.google.android.gms.common
+                .GoogleSignatureVerifier.getInstance(this)
+                .isGooglePublicSignedPackage("com.google.android.gms"));
+        put(gms, "verifierOrPlatformSigned", () -> com.google.android.gms.common
+                .GoogleSignatureVerifier.getInstance(this)
+                .isGoogleOrPlatformSignedPackage("com.google.android.gms"));
+        put(gms, "dynamiteCertificates", () -> {
+            try {
+                com.google.android.gms.dynamite.DynamiteModule module =
+                        com.google.android.gms.dynamite.DynamiteModule.load(this,
+                                com.google.android.gms.dynamite.DynamiteModule
+                                        .PREFER_HIGHEST_OR_LOCAL_VERSION_NO_FORCE_STAGING,
+                                "com.google.android.gms.googlecertificates");
+                Object impl = module.instantiate(
+                        "com.google.android.gms.common.GoogleCertificatesImpl");
+                return "loaded:" + impl.getClass().getName();
+            } catch (Throwable t) {
+                return "error:" + t.getClass().getSimpleName() + ":" + t.getMessage();
+            }
+        });
         put(gms, "googleAccountTypePresent", () -> {
             for (android.accounts.AuthenticatorDescription d
                     : AccountManager.get(this).getAuthenticatorTypes()) {
