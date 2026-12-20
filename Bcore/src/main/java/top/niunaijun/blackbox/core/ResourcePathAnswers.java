@@ -40,6 +40,7 @@ public final class ResourcePathAnswers {
             hooked += hookMethods("android.content.res.ApkAssets",
                     new String[]{"loadFromPath", "loadOverlayFromPath"});
             hooked += hookConstructors("android.content.res.ApkAssets");
+            hooked += hookResourceOwners();
             Slog.w(TAG, "resource path answers live entries=" + hooked);
         } catch (Throwable t) {
             Slog.w(TAG, "resource path answers unavailable: " + t);
@@ -89,6 +90,136 @@ public final class ResourcePathAnswers {
                     + className + ": " + t);
         }
         return hooked;
+    }
+
+    // The asset load entries sit in the boot image; on some
+    // releases the rewrite there never fires. The resource
+    // owners above them (LoadedApk / ContextImpl) read the
+    // package paths from ApplicationInfo, so swap those fields
+    // to the real space copy for the duration of the call and
+    // restore the logical answers afterwards.
+    private static int hookResourceOwners() {
+        int hooked = 0;
+        String[][] targets = {
+                {"android.app.LoadedApk", "getResources"},
+                {"android.app.ContextImpl", "getResources"},
+                {"android.app.ContextImpl", "createAppContext"},
+                {"android.app.ApplicationPackageManager",
+                        "getResourcesForApplication"},
+        };
+        for (String[] target : targets) {
+            try {
+                Class<?> cls = Class.forName(target[0]);
+                for (Method method : cls.getDeclaredMethods()) {
+                    if (!method.getName().equals(target[1])) continue;
+                    try {
+                        Pine.hook(method, ownerCallback());
+                        hooked++;
+                    } catch (Throwable t) {
+                        Slog.w(TAG, "resource owner failed "
+                                + method + ": " + t);
+                    }
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "resource owner class unavailable "
+                        + target[0] + ": " + t);
+            }
+        }
+        return hooked;
+    }
+
+    private static MethodHook ownerCallback() {
+        return new MethodHook() {
+            private final java.util.Map<Object, String[]> saved =
+                    new java.util.WeakHashMap<>();
+
+            @Override
+            public void beforeCall(Pine.CallFrame frame) {
+                try {
+                    if (!IOCore.isRedirectEnabled()) return;
+                    Object info = findApplicationInfo(frame);
+                    if (info == null) return;
+                    android.content.pm.ApplicationInfo ai =
+                            (android.content.pm.ApplicationInfo) info;
+                    synchronized (saved) {
+                        if (saved.containsKey(ai)) return;
+                        saved.put(ai, new String[]{ai.sourceDir,
+                                ai.publicSourceDir});
+                    }
+                    if (ai.sourceDir != null) {
+                        String redirected = rewrite(ai.sourceDir);
+                        if (!redirected.equals(ai.sourceDir)) {
+                            Slog.w(TAG, "resource owner path "
+                                    + ai.sourceDir + " -> "
+                                    + redirected);
+                            ai.sourceDir = redirected;
+                        }
+                    }
+                    if (ai.publicSourceDir != null) {
+                        ai.publicSourceDir =
+                                rewrite(ai.publicSourceDir);
+                    }
+                } catch (Throwable t) {
+                    Slog.w(TAG, "resource owner rewrite failed: "
+                            + t);
+                }
+            }
+
+            @Override
+            public void afterCall(Pine.CallFrame frame) {
+                try {
+                    Object info = findApplicationInfo(frame);
+                    if (info == null) return;
+                    android.content.pm.ApplicationInfo ai =
+                            (android.content.pm.ApplicationInfo) info;
+                    String[] orig;
+                    synchronized (saved) {
+                        orig = saved.remove(ai);
+                    }
+                    if (orig != null) {
+                        ai.sourceDir = orig[0];
+                        ai.publicSourceDir = orig[1];
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        };
+    }
+
+    private static Object findApplicationInfo(Pine.CallFrame frame)
+            throws Exception {
+        for (Object arg : frame.args) {
+            if (arg instanceof android.content.pm.ApplicationInfo) {
+                return arg;
+            }
+        }
+        Object self = frame.thisObject;
+        if (self == null) return null;
+        for (String fieldName : new String[]{
+                "mApplicationInfo", "mPackageInfo"}) {
+            try {
+                java.lang.reflect.Field field = self.getClass()
+                        .getDeclaredField(fieldName);
+                field.setAccessible(true);
+                Object value = field.get(self);
+                if (value instanceof
+                        android.content.pm.ApplicationInfo) {
+                    return value;
+                }
+                if (value != null) {
+                    java.lang.reflect.Field inner = value.getClass()
+                            .getDeclaredField("mApplicationInfo");
+                    inner.setAccessible(true);
+                    Object ai = inner.get(value);
+                    if (ai instanceof
+                            android.content.pm.ApplicationInfo) {
+                        return ai;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
     }
 
     private static boolean hasPathParam(Class<?>[] params) {
