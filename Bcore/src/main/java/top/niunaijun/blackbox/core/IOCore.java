@@ -235,6 +235,23 @@ public class IOCore {
                     rule.put("/data/app/" + spaceApp.packageName,
                             BEnvironment.getAppDir(spaceApp.packageName)
                                     .getAbsolutePath());
+                    // Cross-package module files live under the
+                    // owning package device-encrypted directory and
+                    // are opened by path from other space processes;
+                    // register the same logical forms for every
+                    // space package.
+                    rule.put(String.format("/data/user_de/%d/%s",
+                                    BlackBoxCore.getUserId(),
+                                    spaceApp.packageName),
+                            BEnvironment.getDeDataDir(spaceApp.packageName,
+                                    BlackBoxCore.getUserId())
+                                    .getAbsolutePath());
+                    rule.put(String.format("/data/user/%d/%s",
+                                    BlackBoxCore.getUserId(),
+                                    spaceApp.packageName),
+                            BEnvironment.getDataDir(spaceApp.packageName,
+                                    BlackBoxCore.getUserId())
+                                    .getAbsolutePath());
                 }
             } catch (Throwable ignored) {
                 rule.put("/data/app/" + packageName,
