@@ -95,7 +95,7 @@ class BlackBoxLoader {
 
     fun useVpnNetwork(): Boolean {
         return try {
-            mUseVpnNetwork
+            false
         } catch (e: Exception) {
             Log.e(TAG, "Error getting useVpnNetwork: ${e.message}")
             false
@@ -255,7 +255,7 @@ class BlackBoxLoader {
 
                                 override fun isUseVpnNetwork(): Boolean {
                                     return try {
-                                        mUseVpnNetwork
+                                        false
                                     } catch (e: Exception) {
                                         Log.e(TAG, "Error checking useVpnNetwork: ${e.message}")
                                         false
