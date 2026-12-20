@@ -32,11 +32,14 @@ import top.niunaijun.blackbox.entity.pm.InstallOption;
 import top.niunaijun.blackbox.utils.ArrayUtils;
 import top.niunaijun.blackbox.utils.FileUtils;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
+import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
 
 
 @SuppressLint({"SdCardPath", "NewApi"})
 public class PackageManagerCompat {
 
+    private static final java.util.Map<String, PackageParser.SigningDetails>
+            sSigningCache = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Map<String, String[][]> sSplitCache =
             new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -310,7 +313,44 @@ public class PackageManagerCompat {
             if ((flags & PackageManager.GET_SIGNING_CERTIFICATES) != 0) {
                 if (base == null) {
                     PackageParser.SigningDetails signingDetails = PackageParser.SigningDetails.UNKNOWN;
-                    BRPackageParserSigningDetails.get(signingDetails)._set_signatures(p.mSigningDetails.signatures);
+                    android.content.pm.Signature[] current = p.mSigningDetails.signatures;
+                    android.content.pm.Signature[] history = null;
+                    // Verifiers check the signing certificate history
+                    // for rotated signers; the stored record only keeps
+                    // current signers, so read the full details from
+                    // the package file (cached per path).
+                    try {
+                        if (p.baseCodePath != null) {
+                            PackageParser.SigningDetails parsed =
+                                    sSigningCache.get(p.baseCodePath);
+                            if (parsed == null) {
+                                java.io.File apk = new java.io.File(p.baseCodePath);
+                                if (apk.exists()) {
+                                    PackageParser parser =
+                                            PackageParserCompat.createParser(apk);
+                                    PackageParser.Package parsedPkg =
+                                            PackageParserCompat.parsePackage(parser, apk, 0);
+                                    PackageParserCompat.collectCertificates(parser, parsedPkg, 0);
+                                    parsed = parsedPkg.mSigningDetails;
+                                    if (parsed != null) {
+                                        sSigningCache.put(p.baseCodePath, parsed);
+                                    }
+                                }
+                            }
+                            if (parsed != null) {
+                                if (parsed.signatures != null
+                                        && parsed.signatures.length > 0) {
+                                    current = parsed.signatures;
+                                }
+                                history = parsed.pastSigningCertificates;
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    BRPackageParserSigningDetails.get(signingDetails)
+                            ._set_signatures(current);
+                    BRPackageParserSigningDetails.get(signingDetails)
+                            ._set_pastSigningCertificates(history);
                     pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
                 } else {
                     pi.signingInfo = base.signingInfo;
