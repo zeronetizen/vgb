@@ -242,6 +242,31 @@ public class MainActivity extends Activity {
             } else {
                 o.put("signerSha256Prefix", JSONObject.NULL);
             }
+            if (pi.signingInfo != null) {
+                o.put("hasMultipleSigners", pi.signingInfo.hasMultipleSigners());
+                o.put("hasPastSigningCertificates",
+                        pi.signingInfo.hasPastSigningCertificates());
+                Signature[] history = pi.signingInfo.getSigningCertificateHistory();
+                StringBuilder hb = new StringBuilder();
+                if (history != null) {
+                    for (Signature sig : history) {
+                        byte[] d = MessageDigest.getInstance("SHA-256")
+                                .digest(sig.toByteArray());
+                        if (hb.length() > 0) hb.append(",");
+                        for (int i = 0; i < 8; i++) hb.append(String.format("%02x", d[i]));
+                    }
+                }
+                o.put("historyCount", history == null ? -1 : history.length);
+                o.put("historySha256Prefixes", hb.toString());
+            }
+            PackageInfo legacy = getPackageManager()
+                    .getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+            o.put("legacySignatureCount",
+                    legacy.signatures == null ? -1 : legacy.signatures.length);
+            if (pi.applicationInfo != null) {
+                o.put("appFlags", pi.applicationInfo.flags);
+                o.put("appUid", pi.applicationInfo.uid);
+            }
         } catch (PackageManager.NameNotFoundException e) {
             try { o.put("present", false); } catch (Exception ignored) {}
         } catch (Exception e) {
