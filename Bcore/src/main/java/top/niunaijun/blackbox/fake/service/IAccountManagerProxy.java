@@ -61,10 +61,10 @@ public class IAccountManagerProxy extends BinderInvocationStub {
         int oldUid = out.getInt(AccountManager.KEY_CALLER_UID, -1);
         int oldPid = out.getInt(AccountManager.KEY_CALLER_PID, -1);
         out.putInt(AccountManager.KEY_CALLER_UID, BActivityThread.getBUid());
-        out.putInt(AccountManager.KEY_CALLER_PID, BActivityThread.getAppPid());
+        out.putInt(AccountManager.KEY_CALLER_PID, android.os.Process.myPid());
         Slog.d(TAG, "caller identity guest=" + BActivityThread.getAppPackageName()
                 + " uid " + oldUid + "->" + BActivityThread.getBUid()
-                + " pid " + oldPid + "->" + BActivityThread.getAppPid());
+                + " pid " + oldPid + "->" + android.os.Process.myPid());
         return out;
     }
 
