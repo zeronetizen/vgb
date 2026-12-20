@@ -519,6 +519,89 @@ void UnixFileSystemHook::init(JNIEnv *env) {
                 {"utimes0", "(JJJ)V", (void *) new_nio_utimes0,
                  (void **) &orig_nio_utimes0},
         };
+        // Boot-class native entries resolve lazily: before first use
+        // the method slot holds the runtime lookup stub, and calling
+        // that stub directly from native code crashes. Call each
+        // entry once with harmless arguments first so the slot holds
+        // the real implementation when it is captured below.
+        {
+            jclass nioClazz = env->FindClass(nioClass);
+            if (nioClazz != nullptr) {
+                static const char warmPath[] = "/dev/null";
+                static const char warmMode[] = "r";
+                for (auto &hook : nioHooks) {
+                    jmethodID mid = env->GetStaticMethodID(
+                            nioClazz, hook.name, hook.sign);
+                    if (mid == nullptr) {
+                        env->ExceptionClear();
+                        continue;
+                    }
+                    jvalue args[4] = {};
+                    int argCount = 0;
+                    const char *sig = hook.sign + 1;
+                    bool first = true;
+                    while (*sig != ')' && *sig != '\0' && argCount < 4) {
+                        if (*sig == 'J') {
+                            bool modeArg = strcmp(hook.name, "fopen0") == 0
+                                           && !first;
+                            bool timeArg = strcmp(hook.name, "utimes0") == 0
+                                           && !first;
+                            args[argCount].j = timeArg ? -1
+                                    : reinterpret_cast<jlong>(
+                                            modeArg ? warmMode : warmPath);
+                            sig++;
+                        } else if (*sig == 'I') {
+                            args[argCount].i = first ? -100 : 0;
+                            sig++;
+                        } else if (*sig == 'L') {
+                            const char *end = strchr(sig, ';');
+                            char className[96] = {};
+                            size_t len = end != nullptr
+                                    ? (size_t) (end - sig - 1) : 0;
+                            if (len >= sizeof(className)) {
+                                len = sizeof(className) - 1;
+                            }
+                            memcpy(className, sig + 1, len);
+                            jclass attrsClass = env->FindClass(className);
+                            jobject attrs = nullptr;
+                            if (attrsClass != nullptr) {
+                                jmethodID ctor = env->GetMethodID(
+                                        attrsClass, "<init>", "()V");
+                                if (ctor != nullptr) {
+                                    attrs = env->NewObject(attrsClass, ctor);
+                                }
+                            }
+                            if (env->ExceptionCheck()) {
+                                env->ExceptionClear();
+                            }
+                            args[argCount].l = attrs;
+                            sig = end != nullptr ? end + 1 : sig + 1;
+                        } else {
+                            sig++;
+                            continue;
+                        }
+                        argCount++;
+                        first = false;
+                    }
+                    const char *ret = strchr(hook.sign, ')');
+                    char retType = ret != nullptr ? ret[1] : 'V';
+                    if (retType == 'J') {
+                        env->CallStaticLongMethodA(nioClazz, mid, args);
+                    } else if (retType == 'I') {
+                        env->CallStaticIntMethodA(nioClazz, mid, args);
+                    } else if (retType == '[' || retType == 'L') {
+                        env->CallStaticObjectMethodA(nioClazz, mid, args);
+                    } else {
+                        env->CallStaticVoidMethodA(nioClazz, mid, args);
+                    }
+                    if (env->ExceptionCheck()) {
+                        env->ExceptionClear();
+                    }
+                }
+            } else {
+                env->ExceptionClear();
+            }
+        }
         int ready = 0;
         for (auto &hook : nioHooks) {
             try {
@@ -530,7 +613,17 @@ void UnixFileSystemHook::init(JNIEnv *env) {
                 ready++;
             }
         }
-        ALOGD("UnixFileSystemHook: nio path answers ready %d/%d", ready,
-              (int) (sizeof(nioHooks) / sizeof(nioHooks[0])));
+        int distinct = 0;
+        for (auto &hook : nioHooks) {
+            bool seen = false;
+            for (auto &other : nioHooks) {
+                if (&other == &hook) break;
+                if (*other.origFun == *hook.origFun) seen = true;
+            }
+            if (!seen && *hook.origFun != nullptr) distinct++;
+        }
+        ALOGD("UnixFileSystemHook: nio path answers ready %d/%d distinct %d",
+              ready, (int) (sizeof(nioHooks) / sizeof(nioHooks[0])),
+              distinct);
     }
 }
