@@ -181,17 +181,20 @@ public final class RemoteLogReporter {
                         Thread.sleep(5000);
                         continue;
                     }
-                    String since = new SimpleDateFormat("MM-dd HH:mm:ss.000",
+                    final String since = new SimpleDateFormat("MM-dd HH:mm:ss",
                             Locale.US).format(new Date());
                     Process process = Runtime.getRuntime().exec(new String[]{
-                            "logcat", "-v", "time", "-T", since,
-                            "RemoteLog:S", "*:I"});
+                            "logcat", "-v", "time", "RemoteLog:S", "*:I"});
                     try (BufferedReader reader = new BufferedReader(
                             new InputStreamReader(process.getInputStream(),
                                     StandardCharsets.UTF_8))) {
                         String line;
                         int sent = 0;
                         while ((line = reader.readLine()) != null) {
+                            if (line.length() < 14
+                                    || line.substring(0, 14).compareTo(since) < 0) {
+                                continue;
+                            }
                             if (line.contains(TAG) || line.contains("vgb-log-poster")) {
                                 continue;
                             }
