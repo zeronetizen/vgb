@@ -233,9 +233,6 @@ static void installNativeFileEntries() {
             {"openat", (void *) my_openat, (void **) &orig_openat},
             {"openat64", (void *) my_openat, (void **) &orig_openat},
             {"fopen", (void *) my_fopen, (void **) &orig_fopen},
-            {"access", (void *) my_access, (void **) &orig_access},
-            {"stat", (void *) my_stat, (void **) &orig_stat},
-            {"lstat", (void *) my_lstat, (void **) &orig_lstat},
     };
     int hooked = 0;
     for (auto &entry : entries) {
