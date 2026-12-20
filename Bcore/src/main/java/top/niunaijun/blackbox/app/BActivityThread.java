@@ -718,6 +718,11 @@ public class BActivityThread extends IBActivityThread.Stub {
         try {
             
             String sourceDir = appInfo.sourceDir;
+            if (sourceDir == null || !new java.io.File(sourceDir).exists()) {
+                java.io.File own = top.niunaijun.blackbox.core.env.BEnvironment
+                        .getBaseApkDir(appInfo.packageName);
+                if (own.exists()) sourceDir = own.getAbsolutePath();
+            }
             if (sourceDir != null) {
                 return new dalvik.system.PathClassLoader(sourceDir, ClassLoader.getSystemClassLoader());
             }
