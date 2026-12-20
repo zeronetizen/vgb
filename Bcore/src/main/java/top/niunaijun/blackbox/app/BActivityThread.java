@@ -571,7 +571,7 @@ public class BActivityThread extends IBActivityThread.Stub {
             flipContextDirs(mInitialApplication, "application");
             installProviders(mInitialApplication, bindData.processName, bindData.providers);
 
-            Slog.d(TAG, "guest application ready pkg=" + packageName
+            Slog.w(TAG, "guest application ready pkg=" + packageName
                     + " process=" + processName
                     + " class=" + application.getClass().getName()
                     + " baseContext=" + (application.getBaseContext() != null)

@@ -50,12 +50,16 @@ public final class SharedLibraryLoader {
                 missing.add(file);
             }
         }
+        Slog.w(TAG, "shared libraries files="
+                + java.util.Arrays.toString(files)
+                + " missing=" + missing
+                + " loader=" + target.getClass().getName());
         if (missing.isEmpty()) {
             return;
         }
         for (String file : missing) {
             if (addDexPath(target, file) || appendElement(target, file, optimizedDir)) {
-                Slog.d(TAG, "shared library on guest dex path: " + file);
+                Slog.w(TAG, "shared library on guest dex path: " + file);
             } else {
                 Slog.w(TAG, "shared library append failed: " + file);
             }
