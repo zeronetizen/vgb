@@ -762,6 +762,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Slog.d(TAG, "dbg registerReceiver filter=" + (args.length > 3 ? args[3] : null));
             MethodParameterUtils.replaceFirstAppPkg(args);
             int receiverIndex = 2;
             if (args[receiverIndex] != null) {
