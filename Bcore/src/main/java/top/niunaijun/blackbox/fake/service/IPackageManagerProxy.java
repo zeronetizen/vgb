@@ -173,6 +173,15 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             
 
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
+            if (packageName != null && (packageName.startsWith("com.google.")
+                    || packageName.equals("android")
+                    || packageName.equals("com.android.vending"))) {
+                top.niunaijun.blackbox.utils.Slog.d("IPackageManagerProxy",
+                        "dbg getPackageInfo pkg=" + packageName + " flags=" + flags
+                                + " found=" + (packageInfo != null)
+                                + " signingInfo=" + (packageInfo != null
+                                        && packageInfo.signingInfo != null));
+            }
             if (packageInfo != null) {
                 logicalPaths(packageInfo);
                 
