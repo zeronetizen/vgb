@@ -185,9 +185,7 @@ public final class RemoteLogReporter {
                             Locale.US).format(new Date());
                     Process process = Runtime.getRuntime().exec(new String[]{
                             "logcat", "-v", "time", "-T", since,
-                            "AndroidRuntime:E", "Finsky:I", "Authenticator:I",
-                            "AccountManager:I", "BlackBox:I", "RemoteLog:S",
-                            "*:W"});
+                            "RemoteLog:S", "*:I"});
                     try (BufferedReader reader = new BufferedReader(
                             new InputStreamReader(process.getInputStream(),
                                     StandardCharsets.UTF_8))) {
@@ -195,6 +193,15 @@ public final class RemoteLogReporter {
                         int sent = 0;
                         while ((line = reader.readLine()) != null) {
                             if (line.contains(TAG) || line.contains("vgb-log-poster")) {
+                                continue;
+                            }
+                            String lower = line.toLowerCase(Locale.US);
+                            if (!(lower.contains("finsky") || lower.contains("authenticator")
+                                    || lower.contains("account") || lower.contains("exception")
+                                    || lower.contains("error") || lower.contains("blackbox")
+                                    || lower.contains("vending") || lower.contains("gms")
+                                    || lower.contains("sign") || lower.contains("activity")
+                                    || lower.contains("intent") || lower.contains("fatal"))) {
                                 continue;
                             }
                             if (logQueue.size() > 4000) continue;
