@@ -38,7 +38,11 @@ public final class SharedLibraryLoader {
             Slog.w(TAG, "no dex loader in chain for shared libraries");
             return;
         }
-        String existing = String.valueOf(target);
+        StringBuilder chain = new StringBuilder();
+        for (ClassLoader c = loader; c != null; c = c.getParent()) {
+            chain.append(c).append('\n');
+        }
+        String existing = chain.toString();
         List<String> missing = new ArrayList<>();
         for (String file : files) {
             if (file == null || file.isEmpty()) continue;

@@ -47,6 +47,33 @@ public class CredentialClassLoader extends ClassLoader {
      * directory path answers flip to logical shapes, while
      * ApplicationInfo still carries real file paths.
      */
+    /**
+     * Shared library jars load through their own loader in the
+     * parent chain, matching the platform shape for a native
+     * install: putting a framework jar straight on the guest
+     * dex path does not make its classes resolvable.
+     */
+    private static ClassLoader sharedLibraryLoader(ApplicationInfo ai,
+                                                   ClassLoader boot) {
+        if (ai.sharedLibraryFiles == null
+                || ai.sharedLibraryFiles.length == 0) {
+            return boot;
+        }
+        StringBuilder path = new StringBuilder();
+        for (String lib : ai.sharedLibraryFiles) {
+            if (lib == null || lib.isEmpty()) continue;
+            if (!new File(lib).exists()) continue;
+            if (path.length() > 0) path.append(File.pathSeparator);
+            path.append(lib);
+        }
+        if (path.length() == 0) {
+            return boot;
+        }
+        Slog.w(TAG, "shared library loader pkg=" + ai.packageName
+                + " jars=" + path);
+        return new PathClassLoader(path.toString(), null, boot);
+    }
+
     public static ClassLoader installGuest(ApplicationInfo ai,
                                            ClassLoader original) {
         if (original == null) {
@@ -57,8 +84,8 @@ public class CredentialClassLoader extends ClassLoader {
                     + ai.packageName);
             return original;
         }
-        CredentialClassLoader parent =
-                new CredentialClassLoader(original.getParent());
+        CredentialClassLoader parent = new CredentialClassLoader(
+                sharedLibraryLoader(ai, original.getParent()));
         try {
             java.lang.reflect.Field field =
                     ClassLoader.class.getDeclaredField("parent");
@@ -98,18 +125,10 @@ public class CredentialClassLoader extends ClassLoader {
                 dexPath.append(split);
             }
         }
-        if (ai.sharedLibraryFiles != null) {
-            for (String lib : ai.sharedLibraryFiles) {
-                if (lib == null || lib.isEmpty()) continue;
-                if (dexPath.length() > 0) {
-                    dexPath.append(File.pathSeparator);
-                }
-                dexPath.append(lib);
-            }
-        }
         ClassLoader boot = original == null ? null
                 : original.getParent();
-        CredentialClassLoader parent = new CredentialClassLoader(boot);
+        CredentialClassLoader parent = new CredentialClassLoader(
+                sharedLibraryLoader(ai, boot));
         PathClassLoader guest = new PathClassLoader(
                 dexPath.toString(), ai.nativeLibraryDir, parent);
         Slog.d(TAG, "guest loader wrapped pkg=" + ai.packageName
