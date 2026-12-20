@@ -263,6 +263,14 @@ public class MainActivity extends Activity {
                     .getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
             o.put("legacySignatureCount",
                     legacy.signatures == null ? -1 : legacy.signatures.length);
+            if (legacy.signatures != null && legacy.signatures.length > 0) {
+                byte[] d = MessageDigest.getInstance("SHA-256")
+                        .digest(legacy.signatures[0].toByteArray());
+                StringBuilder lb = new StringBuilder();
+                for (int i = 0; i < 8; i++) lb.append(String.format("%02x", d[i]));
+                o.put("legacySignerSha256Prefix", lb.toString());
+                o.put("legacySignerBytes", legacy.signatures[0].toByteArray().length);
+            }
             if (pi.applicationInfo != null) {
                 o.put("appFlags", pi.applicationInfo.flags);
                 o.put("appUid", pi.applicationInfo.uid);
