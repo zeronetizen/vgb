@@ -432,6 +432,9 @@ class AppsRepository {
     fun launchApk(packageName: String, userId: Int, launchLiveData: MutableLiveData<Boolean>) {
         try {
             val result = BlackBoxCore.get().launchApk(packageName, userId)
+            RemoteLogReporter.report("guest_launch", mapOf(
+                    "package" to packageName, "user" to userId.toString(),
+                    "result" to result.toString()))
             launchLiveData.postValue(result)
         } catch (e: Exception) {
             Log.e(TAG, "Error launching APK: ${e.message}")
