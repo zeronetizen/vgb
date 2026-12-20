@@ -530,11 +530,14 @@ public class BActivityThread extends IBActivityThread.Stub {
                     Slog.w(TAG, "Creating minimal application context as fallback");
                     try {
                         
-                        application = (Application) packageContext;
-                        if (application == null) {
-                            Slog.e(TAG, "Even package context is null, this is critical");
-                            throw new RuntimeException("Unable to create application context");
-                        }
+                        String appClass = applicationInfo.className;
+                        Class<?> cls = appClass != null
+                                ? Class.forName(appClass, false,
+                                        BRLoadedApk.get(loadedApk).getClassLoader())
+                                : Application.class;
+                        application = android.app.Instrumentation.newApplication(
+                                cls, packageContext);
+                        BRLoadedApk.get(loadedApk)._set_mApplication(application);
                     } catch (Exception contextException) {
                         Slog.e(TAG, "Failed to create fallback application context", contextException);
                         throw new RuntimeException("Unable to makeApplication - all fallback attempts failed", contextException);
