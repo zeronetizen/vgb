@@ -351,6 +351,16 @@ public class PackageManagerCompat {
                             ._set_signatures(current);
                     BRPackageParserSigningDetails.get(signingDetails)
                             ._set_pastSigningCertificates(history);
+                    // History only parcels with scheme version 3+.
+                    try {
+                        java.lang.reflect.Field schemeField =
+                                signingDetails.getClass().getDeclaredField(
+                                        "signatureSchemeVersion");
+                        schemeField.setAccessible(true);
+                        schemeField.setInt(signingDetails,
+                                history != null ? 3 : 0);
+                    } catch (Throwable ignored) {
+                    }
                     pi.signingInfo = BRSigningInfo.get()._new(signingDetails);
                 } else {
                     pi.signingInfo = base.signingInfo;
