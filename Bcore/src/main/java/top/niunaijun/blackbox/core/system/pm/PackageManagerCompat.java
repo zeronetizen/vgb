@@ -362,7 +362,7 @@ public class PackageManagerCompat {
                                 history != null ? 3 : 0);
                     } catch (Throwable ignored) {
                     }
-                    Slog.d("PackageManagerCompat", "signing answer pkg="
+                    top.niunaijun.blackbox.utils.Slog.d("PackageManagerCompat", "signing answer pkg="
                             + p.packageName + " signers="
                             + (current != null ? current.length : -1)
                             + " history="
