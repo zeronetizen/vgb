@@ -222,6 +222,9 @@ public class IOCore {
             // shape; opening them (resources, archive reads)
             // must land on the real space copy, for this package
             // and every other space package.
+            rule.put("/data/app/" + packageName,
+                    BEnvironment.getAppDir(packageName)
+                            .getAbsolutePath());
             try {
                 for (ApplicationInfo spaceApp : BlackBoxCore
                         .getBPackageManager().getInstalledApplications(

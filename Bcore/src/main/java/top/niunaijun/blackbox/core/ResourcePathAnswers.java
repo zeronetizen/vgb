@@ -66,6 +66,18 @@ public final class ResourcePathAnswers {
                     }
                     String path = (String) frame.args[0];
                     String redirected = IOCore.get().redirectPath(path);
+                    if (redirected.equals(path)
+                            && path.startsWith("/data/app/")) {
+                        String rest = path.substring("/data/app/".length());
+                        int slash = rest.indexOf('/');
+                        if (slash > 0) {
+                            String pkg = rest.substring(0, slash);
+                            redirected = top.niunaijun.blackbox.core.env
+                                    .BEnvironment.getAppDir(pkg)
+                                    .getAbsolutePath()
+                                    + rest.substring(slash);
+                        }
+                    }
                     if (!redirected.equals(path)) {
                         Slog.w(TAG, "asset path " + path
                                 + " -> " + redirected);
