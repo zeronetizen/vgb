@@ -330,7 +330,8 @@ public class PackageManagerCompat {
                                             PackageParserCompat.createParser(apk);
                                     PackageParser.Package parsedPkg =
                                             PackageParserCompat.parsePackage(parser, apk, 0);
-                                    PackageParserCompat.collectCertificates(parser, parsedPkg, 0);
+                                    PackageParserCompat.collectCertificates(parser, parsedPkg,
+                                                    PackageManager.GET_SIGNING_CERTIFICATES);
                                     parsed = parsedPkg.mSigningDetails;
                                     if (parsed != null) {
                                         sSigningCache.put(p.baseCodePath, parsed);
