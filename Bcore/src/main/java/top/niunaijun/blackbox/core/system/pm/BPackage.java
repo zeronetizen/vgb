@@ -444,11 +444,10 @@ public class BPackage implements Parcelable {
         }
 
         public SigningDetails(PackageParser.SigningDetails signingDetails) {
-            if (signingDetails.pastSigningCertificates == null) {
-                this.signatures = signingDetails.signatures;
-            } else {
-                this.signatures = signingDetails.pastSigningCertificates;
-            }
+            // Current signers only: pastSigningCertificates is the
+            // rotation history (past plus current), and answers built
+            // from this array must match the platform shape.
+            this.signatures = signingDetails.signatures;
         }
 
         protected SigningDetails(Parcel in) {

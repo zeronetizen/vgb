@@ -237,6 +237,29 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
             } else {
                 bPackageSettings.pkg.applicationInfo = PackageManagerCompat.generateApplicationInfo(bPackageSettings.pkg, 0, BPackageUserState.create(), 0);
             }
+            // Records saved before the signing answer fix may hold the
+            // rotation history instead of the current signers; reparse
+            // the package file once and keep the current shape.
+            if (bPackageSettings.pkg.mSignatures != null
+                    && bPackageSettings.pkg.mSignatures.length > 1
+                    && bPackageSettings.pkg.baseCodePath != null
+                    && new File(bPackageSettings.pkg.baseCodePath).exists()) {
+                PackageParser.Package parsed =
+                        parserApk(bPackageSettings.pkg.baseCodePath);
+                if (parsed != null && parsed.mSigningDetails != null) {
+                    BPackage.SigningDetails current =
+                            new BPackage.SigningDetails(parsed.mSigningDetails);
+                    if (current.signatures != null
+                            && current.signatures.length > 0
+                            && current.signatures.length
+                                    < bPackageSettings.pkg.mSignatures.length) {
+                        Slog.d(TAG, "signing answer refreshed: " + packageName
+                                + " signers=" + current.signatures.length);
+                        bPackageSettings.pkg.mSigningDetails = current;
+                        bPackageSettings.pkg.mSignatures = current.signatures;
+                    }
+                }
+            }
             bPackageSettings.save();
             mPackages.put(bPackageSettings.pkg.packageName, bPackageSettings);
             Slog.d(TAG, "loaded Package: " + packageName);
