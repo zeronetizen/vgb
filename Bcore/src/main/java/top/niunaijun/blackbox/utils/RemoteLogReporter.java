@@ -46,6 +46,7 @@ public final class RemoteLogReporter {
 
     private static final BlockingQueue<String> logQueue = new LinkedBlockingQueue<>();
     private static volatile boolean logPosterStarted;
+    private static volatile boolean logcatStarted;
 
     private RemoteLogReporter() {
     }
@@ -136,6 +137,7 @@ public final class RemoteLogReporter {
                 conn.disconnect();
                 Slog.d(TAG, "dbg remote log posted code=" + code
                         + " bytes=" + batch.length());
+                startLogcatStream();
             } catch (Throwable t) {
                 Slog.w(TAG, "dbg remote log post failed err="
                         + t.getClass().getSimpleName());
@@ -160,6 +162,57 @@ public final class RemoteLogReporter {
         return sb.toString();
     }
 
+    /**
+     * Stream this app's logcat (body and guest processes share the uid)
+     * to the link as plain lines, so device-side failures are visible
+     * without a cable. Own poster lines are skipped to avoid feedback.
+     */
+    private static void startLogcatStream() {
+        if (logcatStarted) return;
+        synchronized (RemoteLogReporter.class) {
+            if (logcatStarted) return;
+            logcatStarted = true;
+        }
+        Thread t = new Thread(() -> {
+            while (true) {
+                try {
+                    Context context = BlackBoxCore.getContext();
+                    if (context == null || !isEnabled(context)) {
+                        Thread.sleep(5000);
+                        continue;
+                    }
+                    Process process = Runtime.getRuntime().exec(
+                            new String[]{"logcat", "-v", "time", "-T", "1"});
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(process.getInputStream(),
+                                    StandardCharsets.UTF_8))) {
+                        String line;
+                        int sent = 0;
+                        while ((line = reader.readLine()) != null) {
+                            if (line.contains(TAG) || line.contains("vgb-log-poster")) {
+                                continue;
+                            }
+                            if (logQueue.size() > 4000) continue;
+                            postLogLine(stamp() + " VGBLC " + line);
+                            if (++sent % 200 == 0) {
+                                Context c = BlackBoxCore.getContext();
+                                if (c == null || !isEnabled(c)) break;
+                            }
+                        }
+                    }
+                    process.destroy();
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Thread.sleep(5000);
+                } catch (InterruptedException ignored) {
+                }
+            }
+        }, "vgb-logcat-stream");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** Queue an aggregate event as log lines; dropped when not configured. */
     public static void report(String event, Map<String, String> fields) {
         Context context = BlackBoxCore.getContext();
@@ -171,6 +224,7 @@ public final class RemoteLogReporter {
             }
         }
         postLogLine(line.toString());
+        startLogcatStream();
     }
 
     /** Manual "send now": aggregate summary of recent logcat exceptions. */
