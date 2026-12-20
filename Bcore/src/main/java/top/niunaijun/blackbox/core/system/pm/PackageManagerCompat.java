@@ -464,6 +464,11 @@ public class PackageManagerCompat {
         // contexts of system-form packages. Space packages all own a
         // library directory under the space layout.
         ai.nativeLibraryDir = BEnvironment.getAppLibDir(ai.packageName).getAbsolutePath();
+        if (p.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
+            // System-form space packages answer with the system flag,
+            // matching their install form.
+            ai.flags |= ApplicationInfo.FLAG_SYSTEM;
+        }
         ai.processName = BPackageManagerService.fixProcessName(p.packageName, ai.packageName);
         ai.publicSourceDir = sourceDir;
         ai.sourceDir = sourceDir;
