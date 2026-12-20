@@ -35,6 +35,17 @@ public class ActivityManagerCommonProxy {
             MethodParameterUtils.replaceFirstAppPkg(args);
             Intent intent = getIntent(args);
             Slog.d(TAG, "Hook in : " + intent);
+            if (intent != null && intent.getExtras() != null) {
+                StringBuilder dbg = new StringBuilder("dbg intent extras");
+                for (String key : intent.getExtras().keySet()) {
+                    Object value = intent.getExtras().get(key);
+                    dbg.append(' ').append(key).append('=')
+                            .append(value instanceof Number || value instanceof Boolean
+                                    ? value : value == null ? "null"
+                                    : value.getClass().getSimpleName());
+                }
+                Slog.d(TAG, dbg.toString());
+            }
             assert intent != null;
             
             
