@@ -197,8 +197,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                         args[authIndex] = ProxyManifest.getProxyAuthorities(appConfig.bpid);
                         args[getUserIndex()] = BlackBoxCore.getHostUserId();
                     }
-                    if (providerBinder == null)
+                    if (providerBinder == null) {
+                        Slog.d(TAG, "dbg getContentProvider null binder auth=" + auth
+                                + " ownPid=" + BActivityThread.getAppPid());
                         return null;
+                    }
 
                     content = method.invoke(who, args);
                     Reflector.with(content).field("info").set(providerInfo);
@@ -237,6 +240,8 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             Intent intent = (Intent) args[1];
             String resolvedType = (String) args[2];
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, BActivityThread.getUserId());
+            Slog.d(TAG, "dbg startService intent=" + intent + " resolved="
+                    + (resolveInfo == null ? "null" : resolveInfo.serviceInfo.packageName + "/" + resolveInfo.serviceInfo.name));
             if (resolveInfo == null) {
                 return method.invoke(who, args);
             }
@@ -369,6 +374,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             int userId = intent.getIntExtra("_B_|_UserId", -1);
             userId = userId == -1 ? BActivityThread.getUserId() : userId;
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, userId);
+            Slog.d(TAG, "dbg bindService intent=" + intent + " resolved="
+                    + (resolveInfo == null ? "null" : resolveInfo.serviceInfo.packageName + "/" + resolveInfo.serviceInfo.name
+                    + " process=" + resolveInfo.serviceInfo.processName));
             if (resolveInfo != null || AppSystemEnv.isOpenPackage(intent.getComponent())) {
                 Intent proxyIntent = BlackBoxCore.getBActivityManager().bindService(intent,
                         connection == null ? null : connection.asBinder(),
@@ -609,7 +617,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             int intentIndex = getIntentIndex(args);
             Intent intent = (Intent) args[intentIndex];
             String resolvedType = (String) args[intentIndex + 1];
+            Slog.d(TAG, "dbg broadcastIntent intent=" + intent);
             Intent proxyIntent = BlackBoxCore.getBActivityManager().sendBroadcast(intent, resolvedType, BActivityThread.getUserId());
+            Slog.d(TAG, "dbg broadcastIntent proxy=" + proxyIntent);
             if (proxyIntent != null) {
                 proxyIntent.setExtrasClassLoader(BActivityThread.getApplication().getClassLoader());
                 ProxyBroadcastRecord.saveStub(proxyIntent, intent, BActivityThread.getUserId());
