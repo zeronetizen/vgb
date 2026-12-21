@@ -67,8 +67,10 @@ public class ContextCompat {
             String guestPkg = BlackBoxCore.getAppPackageName();
             if (guestPkg != null) {
                 BRContextImpl.get(context)._set_mBasePackageName(guestPkg);
-                BRContextImplKitkat.get(context)._set_mOpPackageName(guestPkg);
             }
+            // The op package name is what host services validate
+            // against the real uid, so it stays the host package.
+            BRContextImplKitkat.get(context)._set_mOpPackageName(BlackBoxCore.getHostPkg());
             
             try {
                 BRContentResolver.get(context.getContentResolver())._set_mPackageName(BlackBoxCore.getHostPkg());
