@@ -129,6 +129,20 @@ public class IUserManagerProxy extends BinderInvocationStub {
         }
     }
 
+    @ProxyMethod("getMainUserId")
+    public static class GetMainUserId extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            // The space user is its own main user. Forwarding to the
+            // host service is rejected: it requires a user-management
+            // permission the guest process does not hold, and callers
+            // such as the account sign-in screen crash on it.
+            int userId = BActivityThread.getUserId();
+            Slog.d("IUserManagerProxy", "getMainUserId answer " + userId);
+            return userId;
+        }
+    }
+
     @ProxyMethod("isProfile")
     public static class IsProfile extends MethodHook {
         @Override
