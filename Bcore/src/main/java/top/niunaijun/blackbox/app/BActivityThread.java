@@ -461,6 +461,7 @@ public class BActivityThread extends IBActivityThread.Stub {
         // argument before any guest code runs.
         top.niunaijun.blackbox.core.ZipPathAnswers.install();
         top.niunaijun.blackbox.core.ResourcePathAnswers.install();
+        top.niunaijun.blackbox.core.AttributionAnswers.install();
 
         try {
             top.niunaijun.blackbox.core.module.ModuleLoader.loadForGuest(
