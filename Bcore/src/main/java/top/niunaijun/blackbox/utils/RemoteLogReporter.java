@@ -215,9 +215,9 @@ public final class RemoteLogReporter {
                     int exit = process.waitFor();
                     postLogLine(stamp() + " VGB event=logcat_stream_exit code=" + exit);
                     process.destroy();
-                } catch (Throwable t) {
+                } catch (Throwable err) {
                     postLogLine(stamp() + " VGB event=logcat_stream_error err="
-                            + t.getClass().getSimpleName());
+                            + err.getClass().getSimpleName());
                 }
                 try {
                     Thread.sleep(5000);
