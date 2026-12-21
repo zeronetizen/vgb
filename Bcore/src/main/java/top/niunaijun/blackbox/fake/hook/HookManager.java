@@ -37,6 +37,8 @@ import top.niunaijun.blackbox.fake.service.IDisplayManagerProxy;
 import top.niunaijun.blackbox.fake.service.IFingerprintManagerProxy;
 import top.niunaijun.blackbox.fake.service.IGraphicsStatsProxy;
 import top.niunaijun.blackbox.fake.service.IJobServiceProxy;
+import top.niunaijun.blackbox.fake.service.IKeyguardServiceProxy;
+import top.niunaijun.blackbox.fake.service.ILocaleManagerProxy;
 import top.niunaijun.blackbox.fake.service.ILauncherAppsProxy;
 import top.niunaijun.blackbox.fake.service.ILocationManagerProxy;
 import top.niunaijun.blackbox.fake.service.IMediaRouterServiceProxy;
@@ -171,6 +173,10 @@ public class HookManager {
             addInjector(new IPhoneSubInfoProxy());
             addInjector(new IMediaRouterServiceProxy());
             addInjector(new IPowerManagerProxy());
+            addInjector(new IKeyguardServiceProxy());
+            if (Build.VERSION.SDK_INT >= 33) {
+                addInjector(new ILocaleManagerProxy());
+            }
             addInjector(new IContextHubServiceProxy());
             
             addInjector(new IVibratorServiceProxy());

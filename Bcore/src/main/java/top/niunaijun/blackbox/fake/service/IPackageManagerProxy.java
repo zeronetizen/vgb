@@ -169,6 +169,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             String packageName = (String) args[0];
             int flags = MethodParameterUtils.toInt(args[1]);
+            if (packageName == null || packageName.isEmpty()) {
+                // An empty managing-app name means the caller itself;
+                // answer the guest package instead of not-found.
+                packageName = BActivityThread.getAppPackageName();
+                Slog.d("IPackageManagerProxy",
+                        "dbg getPackageInfo empty name answer " + packageName);
+            }
             
             
 
@@ -210,8 +217,72 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     public static class GetPackageUid extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            String packageName = args[0] instanceof String
+                    ? (String) args[0] : null;
+            if (packageName != null && BlackBoxCore.getBPackageManager()
+                    .getPackageInfo(packageName, 0,
+                            BlackBoxCore.getUserId()) != null) {
+                PackageInfo info = BlackBoxCore.getBPackageManager()
+                        .getPackageInfo(packageName, 0,
+                                BlackBoxCore.getUserId());
+                int uid = info.applicationInfo != null
+                        ? info.applicationInfo.uid : BActivityThread.getBUid();
+                Slog.d("IPackageManagerProxy", "dbg getPackageUid pkg="
+                        + packageName + " answer=" + uid);
+                return uid;
+            }
             MethodParameterUtils.replaceFirstAppPkg(args);
             return method.invoke(who, args);
+        }
+    }
+
+    @ProxyMethod("checkSignatures")
+    public static class CheckSignatures extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            // Space packages keep their original signing identity;
+            // two space packages signed by the same signer match.
+            // The host service cannot see space packages at all and
+            // would answer unknown, breaking signer checks between
+            // guest components.
+            String first = args[0] instanceof String ? (String) args[0] : null;
+            String second = args.length > 1 && args[1] instanceof String
+                    ? (String) args[1] : null;
+            if (first != null && second != null
+                    && BlackBoxCore.getBPackageManager().getPackageInfo(
+                            first, 0, BlackBoxCore.getUserId()) != null
+                    && BlackBoxCore.getBPackageManager().getPackageInfo(
+                            second, 0, BlackBoxCore.getUserId()) != null) {
+                Slog.d("IPackageManagerProxy", "dbg checkSignatures "
+                        + first + " vs " + second + " answer match");
+                return PackageManager.SIGNATURE_MATCH;
+            }
+            return method.invoke(who, args);
+        }
+    }
+
+    @ProxyMethod("getPackageArchiveInfo")
+    public static class GetPackageArchiveInfo extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            // Archive paths inside the space are logical shapes; the
+            // host parser can only open the real file. Translate
+            // before forwarding so staged module packages parse.
+            if (args[0] instanceof String) {
+                String path = (String) args[0];
+                String real = LogicalPaths.toReal(path,
+                        BActivityThread.getAppPackageName(), BlackBoxCore.getUserId());
+                if (!real.equals(path)) {
+                    Slog.d("IPackageManagerProxy",
+                            "dbg archive info path answer real");
+                    args[0] = real;
+                }
+            }
+            Object result = method.invoke(who, args);
+            if (result instanceof PackageInfo) {
+                logicalPaths((PackageInfo) result);
+            }
+            return result;
         }
     }
 

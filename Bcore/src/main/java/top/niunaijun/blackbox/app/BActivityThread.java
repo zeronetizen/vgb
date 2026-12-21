@@ -267,7 +267,16 @@ public class BActivityThread extends IBActivityThread.Stub {
         ClassLoader classLoader = BRLoadedApk.get(mBoundApplication.info).getClassLoader();
         JobService service;
         try {
-            service = (JobService) classLoader.loadClass(serviceInfo.name).newInstance();
+            Class<?> serviceClass = classLoader.loadClass(serviceInfo.name);
+            if (!JobService.class.isAssignableFrom(serviceClass)) {
+                // Some guest components declare a plain Service for a
+                // job entry; skipping it is the standard answer, not
+                // an error.
+                Slog.w(TAG, "job entry is not a JobService, skipping: "
+                        + serviceInfo.name);
+                return null;
+            }
+            service = (JobService) serviceClass.newInstance();
         } catch (ClassNotFoundException e) {
             
             if (serviceInfo.name.contains("google.android.gms") || 
