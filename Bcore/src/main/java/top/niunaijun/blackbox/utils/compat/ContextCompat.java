@@ -60,8 +60,15 @@ public class ContextCompat {
                 e.printStackTrace();
             }
 
-            BRContextImpl.get(context)._set_mBasePackageName(BlackBoxCore.getHostPkg());
-            BRContextImplKitkat.get(context)._set_mOpPackageName(BlackBoxCore.getHostPkg());
+            // The guest context identity is the guest package:
+            // in-space services validate callers by package name,
+            // and answering the host package makes a guest look
+            // like an unrelated caller to its own space services.
+            String guestPkg = BlackBoxCore.getAppPackageName();
+            if (guestPkg != null) {
+                BRContextImpl.get(context)._set_mBasePackageName(guestPkg);
+                BRContextImplKitkat.get(context)._set_mOpPackageName(guestPkg);
+            }
             
             try {
                 BRContentResolver.get(context.getContentResolver())._set_mPackageName(BlackBoxCore.getHostPkg());
