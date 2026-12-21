@@ -72,6 +72,8 @@ jobs:
           extract mtg11 'GoogleServicesFramework\.apk$' gsf-11.apk
           extract mtg11 'Phonesky\.apk$' vending-11.apk
           extract mtg11 'PartnerSetupPrebuilt\.apk$' partnersetup-11.apk
+          extract mtg11 'SetupWizardPrebuilt\.apk$' setupwizard.apk
+          cp setupwizard.apk setupwizard-11.apk
           extract mtg11 'GoogleFeedback\.apk$' feedback-11.apk
           extract mtg11 'GoogleCalendarSyncAdapter\.apk$' calsync-11.apk
           extract mtg11 'GoogleContactsSyncAdapter\.apk$' contactsync-11.apk
@@ -104,7 +106,7 @@ jobs:
           cp "$INSTALLER" installer-debug.apk
           python3 tools/make_catalog.py .
           gh release delete ci-latest --yes --cleanup-tag || true
-          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk installtest-debug.apk tiny-debug.apk installer-debug.apk catalog.json gms.apk gsf.apk vending.apk partnersetup.apk feedback.apk calsync.apk contactsync.apk gms-11.apk gsf-11.apk vending-11.apk partnersetup-11.apk feedback-11.apk calsync-11.apk contactsync-11.apk \
+          gh release create ci-latest app-debug.apk probe-debug.apk credtest-debug.apk modtest-debug.apk installtest-debug.apk tiny-debug.apk installer-debug.apk catalog.json gms.apk gsf.apk vending.apk partnersetup.apk feedback.apk calsync.apk contactsync.apk gms-11.apk gsf-11.apk vending-11.apk partnersetup-11.apk setupwizard.apk setupwizard-11.apk feedback-11.apk calsync-11.apk contactsync-11.apk \
             --title "CI latest ($GITHUB_SHA)" \
             --notes "Automated debug build from $GITHUB_SHA"
 
