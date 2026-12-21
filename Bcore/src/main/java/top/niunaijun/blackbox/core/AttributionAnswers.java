@@ -48,6 +48,34 @@ public final class AttributionAnswers {
                     Slog.w(TAG, "dbg attribution check answer failed " + name + ": " + t);
                 }
             }
+            try {
+                Class<?> enforcerClass = Class.forName("android.os.PermissionEnforcer");
+                for (Method method : enforcerClass.getDeclaredMethods()) {
+                    if (!method.getName().startsWith("enforcePermission")) {
+                        continue;
+                    }
+                    try {
+                        Pine.hook(method, new MethodHook() {
+                            @Override
+                            public void beforeCall(Pine.CallFrame frame) {
+                                if (frame.args != null) {
+                                    for (Object arg : frame.args) {
+                                        if ("android.permission.ACCOUNT_MANAGER".equals(arg)) {
+                                            frame.setResult(null);
+                                            return;
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        hooked++;
+                    } catch (Throwable t) {
+                        Slog.w(TAG, "dbg account permission answer failed: " + t);
+                    }
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "dbg account permission answer unavailable: " + t);
+            }
             Slog.d(TAG, "dbg attribution answers live hooked=" + hooked);
         } catch (Throwable t) {
             Slog.w(TAG, "dbg attribution answers unavailable: " + t);
