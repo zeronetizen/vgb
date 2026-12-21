@@ -66,16 +66,6 @@ public class NativeCore {
                 
                 
                 try {
-                    for (StackTraceElement element : Thread.currentThread().getStackTrace()) {
-                        if (element.getClassName().equals("android.content.AttributionSource")
-                                && element.getMethodName().startsWith("enforceCallingUid")) {
-                            return BlackBoxCore.getHostUid();
-                        }
-                    }
-                } catch (Exception ignored) {
-                }
-
-                try {
                     int callingBUid = BlackBoxCore.getCallingBUid();
                     if (callingBUid > 0 && callingBUid < Process.LAST_APPLICATION_UID) {
                         return callingBUid;
