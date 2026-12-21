@@ -19,6 +19,7 @@ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.ScanClass;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.utils.Slog;
 
 
@@ -43,6 +44,25 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     @Override
     public boolean isBadEnv() {
         return false;
+    }
+
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+        // The guest context identity is the guest package, but the
+        // host connectivity service validates the calling package
+        // against the real uid, so answer the host package at this
+        // host-service boundary.
+        if (args != null) {
+            String guestPkg = BlackBoxCore.getAppPackageName();
+            if (guestPkg != null) {
+                for (int i = 0; i < args.length; i++) {
+                    if (guestPkg.equals(args[i])) {
+                        args[i] = BlackBoxCore.getHostPkg();
+                    }
+                }
+            }
+        }
+        return super.invoke(proxy, method, args);
     }
 
     
@@ -365,6 +385,7 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
                     }
                 } catch (Exception e) {
                     Slog.w(TAG, "Error creating NetworkCapabilities: " + e.getMessage());
+                    return createNetworkCapabilities();
                 }
             }
             return method.invoke(who, args);
