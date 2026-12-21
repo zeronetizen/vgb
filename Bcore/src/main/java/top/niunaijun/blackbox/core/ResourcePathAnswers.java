@@ -276,15 +276,37 @@ public final class ResourcePathAnswers {
     private static String rewrite(String path) {
         String redirected = IOCore.get().redirectPath(path);
         if (redirected.equals(path) && path.startsWith("/data/app/")) {
+            // Install dirs come in two shapes:
+            // /data/app/<pkg>/base.apk and
+            // /data/app/~~<hash>/<pkg>-<hash>/base.apk. The space
+            // copy lives at <appDir>/<pkg>/base.apk either way.
             String rest = path.substring("/data/app/".length());
-            int slash = rest.indexOf('/');
-            if (slash > 0) {
-                String pkg = rest.substring(0, slash);
+            String[] segments = rest.split("/");
+            String pkg = null;
+            String tail = null;
+            if (segments.length >= 2 && segments[0].startsWith("~~")) {
+                String dir = segments[1];
+                int dash = dir.lastIndexOf('-');
+                pkg = dash > 0 ? dir.substring(0, dash) : dir;
+                tail = rest.substring(rest.indexOf('/', rest.indexOf('/') + 1));
+            } else if (segments.length >= 2) {
+                pkg = segments[0];
+                tail = rest.substring(rest.indexOf('/'));
+            }
+            if (pkg != null && tail != null) {
                 redirected = top.niunaijun.blackbox.core.env
                         .BEnvironment.getAppDir(pkg)
-                        .getAbsolutePath()
-                        + rest.substring(slash);
+                        .getAbsolutePath() + tail;
             }
+        }
+        // A host-cloned package may have no stored space copy;
+        // its code path is the host install path itself, which
+        // must stay readable instead of pointing at a missing
+        // space file.
+        if (!redirected.equals(path)
+                && !new java.io.File(redirected).exists()
+                && new java.io.File(path).exists()) {
+            return path;
         }
         return redirected;
     }
