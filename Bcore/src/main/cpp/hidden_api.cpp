@@ -47,7 +47,7 @@ bool disable_hidden_api(JNIEnv *env) {
     delete elf_img;
     
     if (!addr) {
-        ALOGE("HiddenAPI: Didn't find setHiddenApiExemptions in any form");
+        ALOGW("HiddenAPI: native symbol not found, Java fallback applies");
         return false;
     }
 

@@ -102,6 +102,30 @@ public final class AttributionAnswers {
                 Slog.w(TAG, "dbg attribution tag answer unavailable: " + t);
             }
             try {
+                // Tags also enter through the AttributionSource
+                // constructors directly: (uid, pid, packageName,
+                // attributionTag, next). Answer the tag empty there
+                // as well.
+                for (java.lang.reflect.Constructor<?> ctor
+                        : sourceClass.getDeclaredConstructors()) {
+                    Class<?>[] params = ctor.getParameterTypes();
+                    if (params.length < 4 || params[3] != String.class) {
+                        continue;
+                    }
+                    Pine.hook(ctor, new MethodHook() {
+                        @Override
+                        public void beforeCall(Pine.CallFrame frame) {
+                            if (frame.args != null && frame.args.length > 3) {
+                                frame.args[3] = null;
+                            }
+                        }
+                    });
+                    hooked++;
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "dbg attribution ctor answer unavailable: " + t);
+            }
+            try {
                 Class<?> contextClass = Class.forName(
                         "android.app.ContextImpl");
                 for (Method method : contextClass.getDeclaredMethods()) {
